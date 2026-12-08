@@ -195,6 +195,9 @@
     <!-- Selección múltiple / eliminación en lote -->
     <string name="selected_count">%1$d seleccionadas</string>
     <string name="cancel_selection">Cancelar selección</string>
+    <string name="send_selected">Enviar seleccionadas por WhatsApp</string>
+    <string name="send_selected_title">Enviar %1$d cuentas por WhatsApp</string>
+    <string name="new_profiles_select_hint">Mantené pulsada una cuenta para seleccionar varias y enviarlas juntas.</string>
     <string name="delete_selected_accounts_title">Eliminar cuentas seleccionadas</string>
     <string name="delete_selected_accounts_confirm">Esta acción no se puede deshacer. ¿Seguro que querés eliminar %1$d cuenta(s) seleccionada(s)?</string>
     <string name="delete_client_title">Eliminar cliente</string>

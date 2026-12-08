@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -350,6 +351,9 @@ internal fun AccountsColumn(
     onMarkAsRented: (Account, String) -> Unit = { _, _ -> },
     onMarkAsNew: (Account) -> Unit = {},
     onDeleteSelected: ((List<Account>) -> Unit)? = null,
+    onSendSelected: ((List<Account>, String) -> Unit)? = null,
+    /** Todas las cuentas que se pueden seleccionar, aunque el filtro actual oculte algunas. */
+    selectableAccounts: List<Account> = accounts,
     onSendRenewalReminder: ((Account) -> Unit)? = null,
     useProviderCountdown: Boolean = false
 ) {
@@ -358,8 +362,14 @@ internal fun AccountsColumn(
     var pendingNewFor by remember { mutableStateOf<Account?>(null) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showDeleteSelectedConfirm by remember { mutableStateOf(false) }
-    val selectionEnabled = onDeleteSelected != null
+    var showSendSelectedPhone by remember { mutableStateOf(false) }
+    val selectionEnabled = onDeleteSelected != null || onSendSelected != null
     val selectionActive = selectionEnabled && selectedIds.isNotEmpty()
+
+    LaunchedEffect(selectableAccounts) {
+        val validIds = selectableAccounts.mapTo(HashSet()) { it.id }
+        if (!validIds.containsAll(selectedIds)) selectedIds = selectedIds.filterTo(HashSet()) { it in validIds }
+    }
 
     fun toggleSelection(id: Long) {
         selectedIds = if (selectedIds.contains(id)) selectedIds - id else selectedIds + id
@@ -369,7 +379,26 @@ internal fun AccountsColumn(
         SelectionActionBar(
             count = selectedIds.size,
             onCancel = { selectedIds = emptySet() },
-            onDelete = { showDeleteSelectedConfirm = true }
+            onDelete = if (onDeleteSelected != null) {
+                { showDeleteSelectedConfirm = true }
+            } else {
+                null
+            },
+            onSend = if (onSendSelected != null) {
+                {
+                    // Respeta el orden en que se ven en la lista.
+                    val toSend = selectableAccounts.filter { selectedIds.contains(it.id) }
+                    val phones = toSend.map { it.clientPhone }.distinct()
+                    if (phones.size == 1 && phones.first().isNotBlank()) {
+                        onSendSelected(toSend, phones.first())
+                        selectedIds = emptySet()
+                    } else {
+                        showSendSelectedPhone = true
+                    }
+                }
+            } else {
+                null
+            }
         )
     }
 
@@ -446,7 +475,7 @@ internal fun AccountsColumn(
             text = { Text(stringResource(R.string.delete_selected_accounts_confirm, selectedIds.size)) },
             confirmButton = {
                 TextButton(onClick = {
-                    val toDelete = accounts.filter { selectedIds.contains(it.id) }
+                    val toDelete = selectableAccounts.filter { selectedIds.contains(it.id) }
                     onDeleteSelected?.invoke(toDelete)
                     selectedIds = emptySet()
                     showDeleteSelectedConfirm = false
@@ -454,6 +483,20 @@ internal fun AccountsColumn(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteSelectedConfirm = false }) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
+
+    if (showSendSelectedPhone) {
+        PhoneNumberDialog(
+            title = stringResource(R.string.send_selected_title, selectedIds.size),
+            confirmLabel = stringResource(R.string.send_whatsapp),
+            onDismiss = { showSendSelectedPhone = false },
+            onConfirm = { phone ->
+                val toSend = selectableAccounts.filter { selectedIds.contains(it.id) }
+                onSendSelected?.invoke(toSend, phone)
+                selectedIds = emptySet()
+                showSendSelectedPhone = false
             }
         )
     }
@@ -633,7 +676,8 @@ internal fun AccountCard(
 private fun SelectionActionBar(
     count: Int,
     onCancel: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: (() -> Unit)? = null,
+    onSend: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -650,12 +694,23 @@ private fun SelectionActionBar(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f)
         )
-        IconButton(onClick = onDelete) {
-            Icon(
-                Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.delete),
-                tint = MaterialTheme.colorScheme.error
-            )
+        if (onSend != null) {
+            IconButton(onClick = onSend) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Send,
+                    contentDescription = stringResource(R.string.send_selected),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+        if (onDelete != null) {
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.delete),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
         }
     }
 }
