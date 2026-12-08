@@ -18,4 +18,7 @@ interface PausedAccountDao {
 
     @Delete
     suspend fun delete(account: PausedAccount)
+
+    @Delete
+    suspend fun deleteAll(accounts: List<PausedAccount>)
 }

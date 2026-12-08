@@ -30,8 +30,18 @@ class PausedAccountsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Guarda los cambios de una cuenta en pausa ya existente (mantiene su id y fecha). */
+    fun update(account: PausedAccount) {
+        viewModelScope.launch { repository.save(account) }
+    }
+
     fun delete(account: PausedAccount) {
         viewModelScope.launch { repository.delete(account) }
+    }
+
+    fun deleteAll(accounts: List<PausedAccount>) {
+        if (accounts.isEmpty()) return
+        viewModelScope.launch { repository.deleteAll(accounts) }
     }
 
     companion object {
