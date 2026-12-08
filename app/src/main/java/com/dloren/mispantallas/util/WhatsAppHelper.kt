@@ -108,6 +108,63 @@ object WhatsAppHelper {
         sendText(context, account.clientPhone, buildMessage(context, account, customHeader, customFooter))
     }
 
+    /**
+     * Construye un único mensaje con los datos de varias cuentas (p. ej. 2 de Netflix y
+     * 1 de Disney+ para el mismo cliente). El encabezado y el mensaje final salen una sola
+     * vez. Si todas las cuentas comparten duración y fechas, se muestran juntas al final;
+     * si no, cada cuenta lleva las suyas.
+     */
+    fun buildMultiMessage(
+        context: Context,
+        accounts: List<Account>,
+        customHeader: String = "",
+        customFooter: String = ""
+    ): String {
+        if (accounts.size == 1) return buildMessage(context, accounts.first(), customHeader, customFooter)
+        val header = customHeader.ifBlank { context.getString(R.string.default_whatsapp_message) }
+        val sharedDates = accounts.map {
+            Triple(it.durationDays, dateFormat.format(Date(it.startDateMillis)), dateFormat.format(Date(it.endDateMillis)))
+        }.distinct().size == 1
+        val sb = StringBuilder()
+        sb.appendLine(header)
+        accounts.forEach { account ->
+            sb.appendLine()
+            sb.appendLine("🔹 ${account.platform.ifBlank { L_PLATFORM }}")
+            if (account.email.isNotBlank()) sb.appendLine("$L_EMAIL: ${account.email}")
+            if (account.password.isNotBlank()) sb.appendLine("$L_PASSWORD: ${account.password}")
+            if (account.profileName.isNotBlank()) sb.appendLine("$L_PROFILE: ${account.profileName}")
+            if (account.pin.isNotBlank()) sb.appendLine("$L_PIN: ${account.pin}")
+            if (!sharedDates) appendDates(sb, account)
+        }
+        if (sharedDates) {
+            sb.appendLine()
+            appendDates(sb, accounts.first())
+        }
+        if (customFooter.isNotBlank()) {
+            sb.appendLine()
+            sb.appendLine(customFooter)
+        }
+        return sb.toString().trim()
+    }
+
+    private fun appendDates(sb: StringBuilder, account: Account) {
+        sb.appendLine("$L_DURATION: ${account.durationDays}")
+        sb.appendLine("$L_START: ${dateFormat.format(Date(account.startDateMillis))}")
+        sb.appendLine("$L_END: ${dateFormat.format(Date(account.endDateMillis))}")
+    }
+
+    /** Abre WhatsApp con un solo mensaje que contiene todas las [accounts], hacia [phone]. */
+    fun sendMultipleToWhatsApp(
+        context: Context,
+        accounts: List<Account>,
+        phone: String,
+        customHeader: String = "",
+        customFooter: String = ""
+    ) {
+        if (accounts.isEmpty()) return
+        sendText(context, phone, buildMultiMessage(context, accounts, customHeader, customFooter))
+    }
+
     /** Caracteres de formato típicos de un teléfono (se ignoran al validar). */
     private val PHONE_FORMATTING_CHARS = Regex("[\\s()+-]")
 

@@ -47,6 +47,15 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Guarda varias cuentas y, cuando terminó con todas, llama a [onSaved] (en el hilo principal). */
+    fun saveAll(accounts: List<Account>, onSaved: () -> Unit = {}) {
+        if (accounts.isEmpty()) return
+        viewModelScope.launch {
+            accounts.forEach { repository.save(it) }
+            onSaved()
+        }
+    }
+
     /** Actualiza el correo de un grupo de cuentas (p. ej. otros perfiles del mismo login). */
     fun updateEmailForAccounts(accounts: List<Account>, newEmail: String) {
         if (accounts.isEmpty()) return
