@@ -10,7 +10,8 @@
  *   node publish.js --version-name "1.1" --changelog "Corrige el recordatorio de vencimiento"
  *
  * Opciones:
- *   --version-name <texto>   Requerido. Nombre de versión visible (ej: "1.1").
+ *   --version-name <texto>   Opcional. Nombre de versión visible (ej: "1.1"). Si no se
+ *                             pasa, sube el último número del actual ("1.5" -> "1.6").
  *   --changelog <texto>      Requerido. Qué cambió, se muestra en la app.
  *   --version-code <numero>  Opcional. Si no se pasa, se autoincrementa +1.
  *   --service-account <ruta> Opcional. Por defecto usa la variable de entorno
@@ -106,9 +107,39 @@ function resolveServiceAccountPath(args) {
   return resolved;
 }
 
+function currentVersionName(content) {
+  const match = content.match(/versionName\s*=\s*"([^"]*)"/);
+  return match ? match[1] : "1.0";
+}
+
+/** "1.5" -> "1.6", "2.0.9" -> "2.0.10". */
+function nextVersionName(name) {
+  const parts = name.split(".");
+  const last = parseInt(parts[parts.length - 1], 10);
+  if (isNaN(last)) return `${name}.1`;
+  parts[parts.length - 1] = String(last + 1);
+  return parts.join(".");
+}
+
+function initFirebaseAdmin(serviceAccountPath) {
+  const admin = require("firebase-admin");
+  if (admin.apps.length === 0) {
+    admin.initializeApp({ credential: admin.credential.cert(require(serviceAccountPath)) });
+  }
+  return admin;
+}
+
+/** versionCode publicado hoy en Firestore (0 si todavía no hay ninguno). */
+async function publishedVersionCode(serviceAccountPath) {
+  const admin = initFirebaseAdmin(serviceAccountPath);
+  const snapshot = await admin.firestore().collection("app_config").doc("update").get();
+  const code = snapshot.exists ? Number(snapshot.get("versionCode")) : 0;
+  return Number.isFinite(code) ? code : 0;
+}
+
 function buildRelease() {
   console.log("\n📦 Compilando APK de release firmado (gradlew assembleRelease)...\n");
-  const gradlew = path.join(REPO_ROOT, "gradlew.bat");
+  const gradlew = path.join(REPO_ROOT, process.platform === "win32" ? "gradlew.bat" : "gradlew");
   execFileSync(gradlew, ["assembleRelease"], {
     cwd: REPO_ROOT,
     stdio: "inherit",
@@ -140,12 +171,7 @@ function deployToHosting(versionCode) {
 }
 
 async function uploadAndPublish({ versionCode, versionName, changelog, serviceAccountPath, apkUrl }) {
-  const admin = require("firebase-admin");
-  const serviceAccount = require(serviceAccountPath);
-
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount)
-  });
+  const admin = initFirebaseAdmin(serviceAccountPath);
 
   console.log("\n📝 Actualizando app_config/update en Firestore...\n");
   const db = admin.firestore();
@@ -171,13 +197,16 @@ async function uploadAndPublish({ versionCode, versionName, changelog, serviceAc
 async function main() {
   const args = parseArgs(process.argv.slice(2));
 
-  if (!args.versionName) fail("Falta --version-name (ej: --version-name \"1.1\")");
   if (!args.changelog) fail("Falta --changelog (ej: --changelog \"Corrige tal cosa\")");
 
   const serviceAccountPath = resolveServiceAccountPath(args);
 
   const content = readBuildGradle();
-  const newVersionCode = args.versionCode || currentVersionCode(content) + 1;
+  // Nunca publicar un versionCode menor o igual al que ya tienen los celulares, aunque
+  // app/build.gradle.kts haya quedado atrás (p. ej. una publicación hecha desde otra PC).
+  const published = await publishedVersionCode(serviceAccountPath);
+  const newVersionCode = args.versionCode || Math.max(currentVersionCode(content), published) + 1;
+  if (!args.versionName) args.versionName = nextVersionName(currentVersionName(content));
 
   console.log(`\nPublicando Mis Pantallas v${args.versionName} (versionCode ${newVersionCode})`);
 
