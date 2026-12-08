@@ -393,7 +393,7 @@ class MainActivity : ComponentActivity() {
                 text?.let { runCatching { AccountBackup.fromJson(it) }.getOrNull() }
             }
             if (backup != null) {
-                viewModel.importAccounts(backup)
+                viewModel.importBackup(backup)
                 Toast.makeText(this@MainActivity, R.string.import_success, Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this@MainActivity, R.string.import_error, Toast.LENGTH_LONG).show()

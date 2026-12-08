@@ -1,65 +1,139 @@
 package com.dloren.mispantallas.util
 
 import com.dloren.mispantallas.data.Account
+import com.dloren.mispantallas.data.PausedAccount
+import com.dloren.mispantallas.data.Payment
+import com.dloren.mispantallas.data.SavedCredential
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Respaldo local de cuentas en un archivo JSON (exportar/importar desde el teléfono). */
+/** Todo lo que guarda la app en el teléfono y que tiene que sobrevivir a una reinstalación. */
+data class BackupData(
+    val accounts: List<Account> = emptyList(),
+    val pausedAccounts: List<PausedAccount> = emptyList(),
+    val savedCredentials: List<SavedCredential> = emptyList(),
+    /** [Payment.accountId] apunta al `id` de la cuenta *dentro del respaldo*. */
+    val payments: List<Payment> = emptyList()
+)
+
+/**
+ * Respaldo local en un archivo JSON (exportar/importar desde el teléfono).
+ *
+ * Versión 2: cuentas, cuentas en pausa, correos guardados y pagos. Sigue leyendo los
+ * respaldos de versión 1 (solo `accounts`) y las listas JSON planas de cuentas.
+ */
 object AccountBackup {
 
-    fun toJson(accounts: List<Account>): String {
-        val array = JSONArray()
-        accounts.forEach { account ->
-            val obj = JSONObject()
-            obj.put("email", account.email)
-            obj.put("password", account.password)
-            obj.put("profileName", account.profileName)
-            obj.put("pin", account.pin)
-            obj.put("platform", account.platform)
-            obj.put("clientPhone", account.clientPhone)
-            obj.put("durationDays", account.durationDays)
-            obj.put("startDateMillis", account.startDateMillis)
-            obj.put("status", account.status)
-            obj.put("soldDateMillis", account.soldDateMillis)
-            obj.put("renewEveryDays", account.renewEveryDays)
-            obj.put("providerStartMillis", account.providerStartMillis)
-            obj.put("price", account.price)
-            array.put(obj)
-        }
+    private const val VERSION = 2
+
+    fun toJson(data: BackupData): String {
         val root = JSONObject()
-        root.put("version", 1)
-        root.put("accounts", array)
+        root.put("version", VERSION)
+        root.put("accounts", JSONArray().apply { data.accounts.forEach { put(accountToJson(it)) } })
+        root.put("pausedAccounts", JSONArray().apply {
+            data.pausedAccounts.forEach {
+                put(credentialJson(it.email, it.password, it.note, it.createdAtMillis))
+            }
+        })
+        root.put("savedCredentials", JSONArray().apply {
+            data.savedCredentials.forEach {
+                put(credentialJson(it.email, it.password, it.note, it.createdAtMillis))
+            }
+        })
+        root.put("payments", JSONArray().apply {
+            data.payments.forEach { payment ->
+                put(JSONObject().apply {
+                    put("accountId", payment.accountId)
+                    put("amount", payment.amount)
+                    put("dateMillis", payment.dateMillis)
+                    put("note", payment.note)
+                })
+            }
+        })
         return root.toString(2)
     }
 
-    /**
-     * Acepta tanto el formato actual (`{"version":1,"accounts":[...]}`) como una lista
-     * JSON plana (`[...]`), para poder leer respaldos viejos o de otras instalaciones.
-     */
-    fun fromJson(json: String): List<Account> {
+    fun fromJson(json: String): BackupData {
         val trimmed = json.trim()
-        val array = if (trimmed.startsWith("[")) {
-            JSONArray(trimmed)
-        } else {
-            JSONObject(trimmed).getJSONArray("accounts")
+        if (trimmed.startsWith("[")) {
+            return BackupData(accounts = parseAccounts(JSONArray(trimmed)))
         }
-        return (0 until array.length()).map { i ->
-            val obj = array.getJSONObject(i)
-            Account(
-                email = obj.optString("email"),
-                password = obj.optString("password"),
-                profileName = obj.optString("profileName"),
-                pin = obj.optString("pin"),
-                platform = obj.optString("platform"),
-                clientPhone = obj.optString("clientPhone"),
-                durationDays = obj.optInt("durationDays", 30),
-                startDateMillis = obj.optLong("startDateMillis", System.currentTimeMillis()),
-                status = obj.optString("status", "SOLD"),
-                soldDateMillis = obj.optLong("soldDateMillis", 0L),
-                renewEveryDays = obj.optInt("renewEveryDays", 0),
-                providerStartMillis = obj.optLong("providerStartMillis", 0L),
-                price = obj.optDouble("price", 0.0)
-            )
-        }
+        val root = JSONObject(trimmed)
+        return BackupData(
+            accounts = parseAccounts(root.getJSONArray("accounts")),
+            pausedAccounts = root.optJSONArray("pausedAccounts").objects().map {
+                PausedAccount(
+                    email = it.optString("email"),
+                    password = it.optString("password"),
+                    note = it.optString("note"),
+                    createdAtMillis = it.optLong("createdAtMillis", System.currentTimeMillis())
+                )
+            },
+            savedCredentials = root.optJSONArray("savedCredentials").objects().map {
+                SavedCredential(
+                    email = it.optString("email"),
+                    password = it.optString("password"),
+                    note = it.optString("note"),
+                    createdAtMillis = it.optLong("createdAtMillis", System.currentTimeMillis())
+                )
+            },
+            payments = root.optJSONArray("payments").objects().map {
+                Payment(
+                    accountId = it.optLong("accountId", 0L),
+                    amount = it.optDouble("amount", 0.0),
+                    dateMillis = it.optLong("dateMillis", System.currentTimeMillis()),
+                    note = it.optString("note")
+                )
+            }
+        )
     }
+
+    private fun accountToJson(account: Account) = JSONObject().apply {
+        put("id", account.id)
+        put("email", account.email)
+        put("password", account.password)
+        put("profileName", account.profileName)
+        put("pin", account.pin)
+        put("platform", account.platform)
+        put("clientPhone", account.clientPhone)
+        put("durationDays", account.durationDays)
+        put("startDateMillis", account.startDateMillis)
+        put("status", account.status)
+        put("soldDateMillis", account.soldDateMillis)
+        put("renewEveryDays", account.renewEveryDays)
+        put("providerStartMillis", account.providerStartMillis)
+        put("price", account.price)
+    }
+
+    private fun parseAccounts(array: JSONArray): List<Account> = array.objects().map { obj ->
+        Account(
+            // El id original solo sirve para volver a enlazar los pagos al importar;
+            // al guardar se inserta como cuenta nueva.
+            id = obj.optLong("id", 0L),
+            email = obj.optString("email"),
+            password = obj.optString("password"),
+            profileName = obj.optString("profileName"),
+            pin = obj.optString("pin"),
+            platform = obj.optString("platform"),
+            clientPhone = obj.optString("clientPhone"),
+            durationDays = obj.optInt("durationDays", 30),
+            startDateMillis = obj.optLong("startDateMillis", System.currentTimeMillis()),
+            status = obj.optString("status", "SOLD"),
+            soldDateMillis = obj.optLong("soldDateMillis", 0L),
+            renewEveryDays = obj.optInt("renewEveryDays", 0),
+            providerStartMillis = obj.optLong("providerStartMillis", 0L),
+            price = obj.optDouble("price", 0.0)
+        )
+    }
+
+    private fun credentialJson(email: String, password: String, note: String, createdAtMillis: Long) =
+        JSONObject().apply {
+            put("email", email)
+            put("password", password)
+            put("note", note)
+            put("createdAtMillis", createdAtMillis)
+        }
+
+    private fun JSONArray?.objects(): List<JSONObject> =
+        if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
 }

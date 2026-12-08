@@ -18,13 +18,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.util.AccountBackup
 import com.dloren.mispantallas.util.BackupShareHelper
@@ -47,7 +45,6 @@ fun BackupScreen(
     onBack: () -> Unit,
     isReadOnly: Boolean = false
 ) {
-    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -56,9 +53,10 @@ fun BackupScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
+                val data = viewModel.exportBackup()
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { stream ->
-                        stream.write(AccountBackup.toJson(accounts).toByteArray())
+                        stream.write(AccountBackup.toJson(data).toByteArray())
                     }
                 }
                 Toast.makeText(context, R.string.export_success, Toast.LENGTH_SHORT).show()
@@ -78,7 +76,7 @@ fun BackupScreen(
                     }.getOrNull()
                 }
                 if (imported != null) {
-                    viewModel.importAccounts(imported)
+                    viewModel.importBackup(imported)
                     Toast.makeText(context, R.string.import_success, Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(context, R.string.import_error, Toast.LENGTH_LONG).show()
@@ -113,7 +111,7 @@ fun BackupScreen(
                 Text(stringResource(R.string.export_data))
             }
             OutlinedButton(
-                onClick = { scope.launch { BackupShareHelper.shareByEmail(context, accounts) } },
+                onClick = { scope.launch { BackupShareHelper.shareByEmail(context, viewModel.exportBackup()) } },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.send_backup_email))

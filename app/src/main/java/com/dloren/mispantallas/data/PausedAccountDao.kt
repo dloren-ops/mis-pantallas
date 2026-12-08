@@ -13,6 +13,9 @@ interface PausedAccountDao {
     @Query("SELECT * FROM paused_accounts ORDER BY createdAtMillis DESC")
     fun observeAll(): Flow<List<PausedAccount>>
 
+    @Query("SELECT * FROM paused_accounts ORDER BY createdAtMillis ASC")
+    suspend fun getAll(): List<PausedAccount>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(account: PausedAccount): Long
 

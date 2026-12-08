@@ -12,6 +12,9 @@ interface PaymentDao {
     @Query("SELECT * FROM payments WHERE accountId = :accountId ORDER BY dateMillis DESC")
     fun observeForAccount(accountId: Long): Flow<List<Payment>>
 
+    @Query("SELECT * FROM payments ORDER BY dateMillis ASC")
+    suspend fun getAll(): List<Payment>
+
     @Insert
     suspend fun insert(payment: Payment): Long
 

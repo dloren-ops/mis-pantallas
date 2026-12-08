@@ -13,6 +13,9 @@ interface SavedCredentialDao {
     @Query("SELECT * FROM saved_credentials ORDER BY createdAtMillis DESC")
     fun observeAll(): Flow<List<SavedCredential>>
 
+    @Query("SELECT * FROM saved_credentials ORDER BY createdAtMillis ASC")
+    suspend fun getAll(): List<SavedCredential>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(credential: SavedCredential): Long
 

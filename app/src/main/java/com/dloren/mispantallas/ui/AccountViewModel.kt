@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.dloren.mispantallas.data.Account
 import com.dloren.mispantallas.data.AccountRepository
 import com.dloren.mispantallas.data.AppDatabase
+import com.dloren.mispantallas.data.BackupRepository
+import com.dloren.mispantallas.util.BackupData
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -16,6 +18,8 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repository: AccountRepository =
         AccountRepository(AppDatabase.getInstance(app).accountDao())
+
+    private val backupRepository = BackupRepository(AppDatabase.getInstance(app))
 
     val accounts: StateFlow<List<Account>> = repository.accounts
         .stateIn(
@@ -73,7 +77,18 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repository.deleteAll(accounts) }
     }
 
-    /** Inserta cuentas importadas desde un respaldo, siempre como filas nuevas. */
+    /** Todo lo que va en el respaldo: cuentas, cuentas en pausa, correos guardados y pagos. */
+    suspend fun exportBackup(): BackupData = backupRepository.export()
+
+    /** Restaura un respaldo completo (se agrega a lo que ya hay). */
+    fun importBackup(data: BackupData, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            backupRepository.import(data)
+            onDone()
+        }
+    }
+
+    /** Inserta cuentas nuevas (p. ej. perfiles generados en bloque), siempre como filas nuevas. */
     fun importAccounts(imported: List<Account>, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             imported.forEach { repository.save(it.copy(id = 0L)) }

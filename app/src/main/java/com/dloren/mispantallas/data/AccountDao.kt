@@ -14,6 +14,9 @@ interface AccountDao {
     @Query("SELECT * FROM accounts ORDER BY (startDateMillis + durationDays * 86400000) ASC")
     fun observeAll(): Flow<List<Account>>
 
+    @Query("SELECT * FROM accounts ORDER BY id ASC")
+    suspend fun getAll(): List<Account>
+
     @Query("SELECT * FROM accounts WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): Account?
 
