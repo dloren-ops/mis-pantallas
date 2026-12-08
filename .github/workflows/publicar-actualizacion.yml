@@ -1,0 +1,144 @@
+# Compila, firma y publica una actualización de Mis Pantallas sin usar la PC.
+#
+# - Automático: cada vez que se une un cambio de la app a la rama principal.
+# - Manual: pestaña "Actions" de GitHub -> "Publicar actualización" -> "Run workflow".
+#
+# Hace lo mismo que tools/publish-update/publish.js en la PC: sube la versión, compila el
+# APK firmado, lo sube a Firebase Hosting y avisa a la app (Firestore). Después guarda en
+# el repositorio la nueva versión de app/build.gradle.kts.
+#
+# Necesita estos secretos del repositorio (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_BASE64    la llave de firma (.jks) codificada en base64
+#   ANDROID_KEYSTORE_PASSWORD  contraseña de la llave
+#   ANDROID_KEY_ALIAS          alias de la llave
+#   ANDROID_KEY_PASSWORD       contraseña del alias
+#   GOOGLE_SERVICES_JSON       contenido de app/google-services.json
+#   FIREBASE_SERVICE_ACCOUNT   contenido del .json de la cuenta de servicio de Firebase
+name: Publicar actualización
+
+on:
+  push:
+    branches: [feat/app-gestion-pantallas]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Nombre de versión (vacío = sube uno solo, p. ej. 1.5 -> 1.6)'
+        required: false
+      changelog:
+        description: 'Qué cambió (se muestra en la app; vacío = título del último cambio)'
+        required: false
+
+concurrency:
+  group: publicar-actualizacion
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    # No volver a publicar por el commit que este mismo flujo hace al subir la versión.
+    if: ${{ !contains(github.event.head_commit.message, '[skip publish]') }}
+    steps:
+      - name: Revisar que estén los secretos
+        id: secrets
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GSERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          missing=""
+          [ -z "$KS" ] && missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -z "$KS_PASS" ] && missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing ANDROID_KEY_ALIAS"
+          [ -z "$KEY_PASS" ] && missing="$missing ANDROID_KEY_PASSWORD"
+          [ -z "$GSERVICES" ] && missing="$missing GOOGLE_SERVICES_JSON"
+          [ -z "$SA" ] && missing="$missing FIREBASE_SERVICE_ACCOUNT"
+          if [ -n "$missing" ]; then
+            echo "::warning::Faltan secretos, no se publica nada:$missing"
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then exit 1; fi
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          ref: feat/app-gestion-pantallas
+
+      - uses: actions/setup-java@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version: "20"
+
+      - name: Preparar credenciales
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GSERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/cred"
+          echo "$KS" | base64 --decode > "$RUNNER_TEMP/cred/release.jks"
+          printf '%s' "$GSERVICES" > app/google-services.json
+          printf '%s' "$SA" > "$RUNNER_TEMP/cred/firebase-sa.json"
+
+      - name: Instalar herramientas de publicación
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          npm ci --prefix tools/publish-update
+          npm install -g firebase-tools@13
+
+      - name: Compilar y publicar
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          ORG_GRADLE_PROJECT_MISPANTALLAS_RELEASE_STORE_FILE: ${{ runner.temp }}/cred/release.jks
+          ORG_GRADLE_PROJECT_MISPANTALLAS_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_MISPANTALLAS_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_MISPANTALLAS_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          MISPANTALLAS_SERVICE_ACCOUNT: ${{ runner.temp }}/cred/firebase-sa.json
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/cred/firebase-sa.json
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          INPUT_CHANGELOG: ${{ github.event.inputs.changelog }}
+        run: |
+          chmod +x gradlew
+          changelog="$INPUT_CHANGELOG"
+          if [ -z "$changelog" ]; then
+            # En un "Merge pull request", el título del pull request va en el cuerpo del commit.
+            changelog="$(git log -1 --format=%b | sed '/^\s*$/d' | head -n1)"
+            [ -z "$changelog" ] && changelog="$(git log -1 --format=%s)"
+          fi
+          args=(--changelog "$changelog")
+          [ -n "$INPUT_VERSION_NAME" ] && args+=(--version-name "$INPUT_VERSION_NAME")
+          node tools/publish-update/publish.js "${args[@]}"
+
+      - name: Guardar la nueva versión en el repositorio
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle.kts
+          version="$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)"
+          git commit -m "chore: publicar versión $version [skip publish]"
+          git push origin HEAD:feat/app-gestion-pantallas
+
+      - name: Borrar credenciales
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/cred" app/google-services.json
