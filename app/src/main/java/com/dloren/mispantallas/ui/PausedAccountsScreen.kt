@@ -1,5 +1,8 @@
 package com.dloren.mispantallas.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -30,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,22 +63,61 @@ fun PausedAccountsScreen(
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<PausedAccount?>(null) }
     var pendingDelete by remember { mutableStateOf<PausedAccount?>(null) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showDeleteSelectedConfirm by remember { mutableStateOf(false) }
+    val selectionActive = selectedIds.isNotEmpty()
+
+    // Si una cuenta seleccionada desaparece (p. ej. se borró), se quita de la selección.
+    LaunchedEffect(accounts) {
+        val validIds = accounts.mapTo(HashSet()) { it.id }
+        if (!validIds.containsAll(selectedIds)) selectedIds = selectedIds.filterTo(HashSet()) { it in validIds }
+    }
+
+    fun toggleSelection(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+
+    // Con cuentas seleccionadas, "atrás" cancela la selección en vez de salir.
+    BackHandler(enabled = selectionActive) { selectedIds = emptySet() }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.paused_accounts_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+            if (selectionActive) {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.selected_count, selectedIds.size)) },
+                    navigationIcon = {
+                        IconButton(onClick = { selectedIds = emptySet() }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel_selection))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showDeleteSelectedConfirm = true }) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = stringResource(R.string.delete),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
-                }
-            )
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.paused_accounts_title)) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        }
+                    }
+                )
+            }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.paused_accounts_add))
+            if (!selectionActive) {
+                FloatingActionButton(onClick = { showAddDialog = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.paused_accounts_add))
+                }
             }
         }
     ) { padding ->
@@ -90,18 +136,37 @@ fun PausedAccountsScreen(
                 )
             }
         } else {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .padding(padding)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .fillMaxSize()
             ) {
-                items(accounts, key = { it.id }) { account ->
-                    PausedAccountCard(
-                        account = account,
-                        onDelete = { pendingDelete = account }
+                if (!selectionActive && accounts.size > 1) {
+                    Text(
+                        text = stringResource(R.string.paused_accounts_select_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
                     )
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(accounts, key = { it.id }) { account ->
+                        PausedAccountCard(
+                            account = account,
+                            isSelected = account.id in selectedIds,
+                            selectionActive = selectionActive,
+                            onClick = {
+                                if (selectionActive) toggleSelection(account.id) else editing = account
+                            },
+                            onLongClick = { toggleSelection(account.id) },
+                            onEdit = { editing = account },
+                            onDelete = { pendingDelete = account }
+                        )
+                    }
                 }
             }
         }
@@ -113,6 +178,35 @@ fun PausedAccountsScreen(
             onSave = { email, password, note ->
                 viewModel.save(email, password, note)
                 showAddDialog = false
+            }
+        )
+    }
+
+    editing?.let { account ->
+        AddPausedAccountDialog(
+            initial = account,
+            onDismiss = { editing = null },
+            onSave = { email, password, note ->
+                viewModel.update(account.copy(email = email, password = password, note = note))
+                editing = null
+            }
+        )
+    }
+
+    if (showDeleteSelectedConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteSelectedConfirm = false },
+            title = { Text(stringResource(R.string.delete_selected_accounts_title)) },
+            text = { Text(stringResource(R.string.delete_selected_accounts_confirm, selectedIds.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteAll(accounts.filter { it.id in selectedIds })
+                    selectedIds = emptySet()
+                    showDeleteSelectedConfirm = false
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteSelectedConfirm = false }) { Text(stringResource(R.string.close)) }
             }
         )
     }
@@ -135,22 +229,45 @@ fun PausedAccountsScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PausedAccountCard(
     account: PausedAccount,
+    isSelected: Boolean,
+    selectionActive: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = if (isSelected) {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        } else {
+            CardDefaults.cardColors()
+        }
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = account.email,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isSelected) {
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                }
+                Text(
+                    text = account.email,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             if (account.note.isNotBlank()) {
                 Text(
                     text = account.note,
@@ -175,12 +292,17 @@ private fun PausedAccountCard(
                     )
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
+            if (!selectionActive) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.paused_accounts_edit))
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
+                    }
                 }
             }
         }
@@ -190,15 +312,18 @@ private fun PausedAccountCard(
 @Composable
 private fun AddPausedAccountDialog(
     onDismiss: () -> Unit,
-    onSave: (email: String, password: String, note: String) -> Unit
+    onSave: (email: String, password: String, note: String) -> Unit,
+    initial: PausedAccount? = null
 ) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(initial?.email.orEmpty()) }
+    var password by remember { mutableStateOf(initial?.password.orEmpty()) }
+    var note by remember { mutableStateOf(initial?.note.orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.paused_accounts_add)) },
+        title = {
+            Text(stringResource(if (initial == null) R.string.paused_accounts_add else R.string.paused_accounts_edit))
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
