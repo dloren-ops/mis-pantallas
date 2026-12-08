@@ -5,7 +5,6 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.dloren.mispantallas.R
-import com.dloren.mispantallas.data.Account
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -19,14 +18,14 @@ import java.util.Locale
  */
 object BackupShareHelper {
 
-    suspend fun shareByEmail(context: Context, accounts: List<Account>) {
+    suspend fun shareByEmail(context: Context, data: BackupData) {
         val prepared = withContext(Dispatchers.IO) {
             runCatching {
                 val cacheDir = File(context.cacheDir, "backups").apply { mkdirs() }
                 val dateFormat = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault())
                 val dateText = dateFormat.format(Date())
                 val file = File(cacheDir, "mispantallas_backup_$dateText.json")
-                file.writeText(AccountBackup.toJson(accounts))
+                file.writeText(AccountBackup.toJson(data))
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 uri to dateText
             }
