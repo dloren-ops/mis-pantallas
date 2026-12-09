@@ -165,51 +165,79 @@ object WhatsAppHelper {
         sendText(context, phone, buildMultiMessage(context, accounts, customHeader, customFooter))
     }
 
-    /** Caracteres de formato típicos de un teléfono (se ignoran al validar). */
-    private val PHONE_FORMATTING_CHARS = Regex("[\\s()+-]")
-
     /** Cantidad de dígitos que debe tener, como mínimo, un teléfono real con código de país. */
     private const val MIN_PHONE_DIGITS = 8
 
+    /** WhatsApp Business primero (es el que se usa para atender clientes), luego el normal. */
+    private const val PKG_WHATSAPP_BUSINESS = "com.whatsapp.w4b"
+    private const val PKG_WHATSAPP = "com.whatsapp"
+
     /**
-     * Devuelve los dígitos de [raw] solo si el texto realmente *es* un teléfono (además de
-     * dígitos, a lo sumo espacios/paréntesis/guiones/"+"), con una cantidad razonable de
-     * dígitos. Si es un alias/@usuario (aunque tenga números mezclados, como "@Marisol116")
-     * devuelve cadena vacía, para no armar un link de WhatsApp con esos dígitos sueltos.
+     * Devuelve los dígitos de [raw] solo si el texto realmente *es* un teléfono, con una
+     * cantidad razonable de dígitos. Se ignora cualquier signo de formato (espacios,
+     * espacios duros, puntos, guiones, paréntesis, "+", y los caracteres invisibles que
+     * WhatsApp agrega al copiar un número). Si es un alias/@usuario (aunque tenga números
+     * mezclados, como "@Marisol116") devuelve cadena vacía, para no armar un link de
+     * WhatsApp con esos dígitos sueltos.
      */
-    private fun extractPhoneDigits(raw: String): String {
-        val stripped = raw.trim().replace(PHONE_FORMATTING_CHARS, "")
-        if (stripped.isEmpty() || !stripped.all { it.isDigit() }) return ""
-        return if (stripped.length >= MIN_PHONE_DIGITS) stripped else ""
+    internal fun extractPhoneDigits(raw: String): String {
+        val significant = raw.filter { it.isLetterOrDigit() || it == '@' }
+        if (significant.isEmpty() || !significant.all { it in '0'..'9' }) return ""
+        return if (significant.length >= MIN_PHONE_DIGITS) significant else ""
     }
 
-    /** Abre WhatsApp con un texto arbitrario, sin depender de una [Account]. */
+    /** Intenta abrir cada intent en orden; devuelve true con el primero que funcione. */
+    private fun startFirstAvailable(context: Context, intents: List<Intent>): Boolean {
+        for (intent in intents) {
+            try {
+                context.startActivity(intent)
+                return true
+            } catch (e: ActivityNotFoundException) {
+                // Esa app no está instalada: probar con la siguiente.
+            }
+        }
+        return false
+    }
+
+    /**
+     * Abre WhatsApp con un texto arbitrario, sin depender de una [Account]. Se prioriza
+     * WhatsApp Business; si no está instalado se usa WhatsApp normal.
+     */
     fun sendText(context: Context, phone: String, message: String) {
         val cleanPhone = extractPhoneDigits(phone)
 
-        try {
-            if (cleanPhone.isNotBlank()) {
-                // API oficial de click-to-chat de WhatsApp: abre el chat directo
-                // (funciona con WhatsApp normal y con Business, según cuál tenga
-                // el número registrado o cuál elija el sistema si hay ambas).
-                context.startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://wa.me/$cleanPhone?text=${Uri.encode(message)}")
-                    )
+        val opened = if (cleanPhone.isNotBlank()) {
+            // Chat directo con el número del cliente.
+            val chatUri = Uri.parse(
+                "https://api.whatsapp.com/send?phone=$cleanPhone&text=${Uri.encode(message)}"
+            )
+            startFirstAvailable(
+                context,
+                listOf(
+                    Intent(Intent.ACTION_VIEW, chatUri).setPackage(PKG_WHATSAPP_BUSINESS),
+                    Intent(Intent.ACTION_VIEW, chatUri).setPackage(PKG_WHATSAPP),
+                    Intent(Intent.ACTION_VIEW, chatUri)
                 )
-            } else {
-                // Sin número (se usó un alias/@usuario): no se puede armar un link
-                // de chat directo, así que se deja que el usuario elija la app y el
-                // contacto. No se fuerza el paquete "com.whatsapp" porque eso
-                // ignora WhatsApp Business si ambas apps están instaladas.
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, message)
-                }
-                context.startActivity(Intent.createChooser(send, null))
+            )
+        } else {
+            // Sin número (se usó un alias/@usuario): no se puede abrir un chat directo,
+            // así que se abre WhatsApp con el mensaje para elegir el contacto.
+            fun share(pkg: String?) = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, message)
+                if (pkg != null) setPackage(pkg)
             }
-        } catch (e: ActivityNotFoundException) {
+            startFirstAvailable(
+                context,
+                listOf(
+                    share(PKG_WHATSAPP_BUSINESS),
+                    share(PKG_WHATSAPP),
+                    Intent.createChooser(share(null), null)
+                )
+            )
+        }
+
+        if (!opened) {
             Toast.makeText(
                 context,
                 R.string.whatsapp_not_installed,
