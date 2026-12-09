@@ -186,6 +186,32 @@ object WhatsAppHelper {
         return if (significant.length >= MIN_PHONE_DIGITS) significant else ""
     }
 
+    /** Formato de un nombre de usuario de WhatsApp: letras, números, "." y "_". */
+    private val WHATSAPP_USERNAME = Regex("[A-Za-z0-9._]{3,35}")
+
+    /**
+     * Si [raw] es un nombre de usuario de WhatsApp escrito con "@" (p. ej. "@Marisol116"),
+     * devuelve el usuario sin la "@"; si no, cadena vacía. Solo se acepta con "@" delante,
+     * para no confundir un nombre común de contacto ("Marisol") con un usuario.
+     */
+    internal fun extractUsername(raw: String): String {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("@")) return ""
+        val user = trimmed.removePrefix("@")
+        if (!WHATSAPP_USERNAME.matches(user) || user.none { it.isLetter() }) return ""
+        return user
+    }
+
+    /** Abre [uri] en WhatsApp Business, luego en WhatsApp normal, y si no en lo que haya. */
+    private fun openInWhatsApp(context: Context, uri: Uri): Boolean = startFirstAvailable(
+        context,
+        listOf(
+            Intent(Intent.ACTION_VIEW, uri).setPackage(PKG_WHATSAPP_BUSINESS),
+            Intent(Intent.ACTION_VIEW, uri).setPackage(PKG_WHATSAPP),
+            Intent(Intent.ACTION_VIEW, uri)
+        )
+    )
+
     /** Intenta abrir cada intent en orden; devuelve true con el primero que funcione. */
     private fun startFirstAvailable(context: Context, intents: List<Intent>): Boolean {
         for (intent in intents) {
@@ -205,22 +231,22 @@ object WhatsAppHelper {
      */
     fun sendText(context: Context, phone: String, message: String) {
         val cleanPhone = extractPhoneDigits(phone)
+        val username = if (cleanPhone.isBlank()) extractUsername(phone) else ""
 
         val opened = if (cleanPhone.isNotBlank()) {
             // Chat directo con el número del cliente.
-            val chatUri = Uri.parse(
-                "https://api.whatsapp.com/send?phone=$cleanPhone&text=${Uri.encode(message)}"
-            )
-            startFirstAvailable(
+            openInWhatsApp(
                 context,
-                listOf(
-                    Intent(Intent.ACTION_VIEW, chatUri).setPackage(PKG_WHATSAPP_BUSINESS),
-                    Intent(Intent.ACTION_VIEW, chatUri).setPackage(PKG_WHATSAPP),
-                    Intent(Intent.ACTION_VIEW, chatUri)
-                )
+                Uri.parse("https://api.whatsapp.com/send?phone=$cleanPhone&text=${Uri.encode(message)}")
+            )
+        } else if (username.isNotBlank()) {
+            // Chat directo con el nombre de usuario de WhatsApp del cliente (@usuario).
+            openInWhatsApp(
+                context,
+                Uri.parse("https://wa.me/$username?text=${Uri.encode(message)}")
             )
         } else {
-            // Sin número (se usó un alias/@usuario): no se puede abrir un chat directo,
+            // Nombre común de contacto: WhatsApp no permite abrir un chat por nombre,
             // así que se abre WhatsApp con el mensaje para elegir el contacto.
             fun share(pkg: String?) = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
