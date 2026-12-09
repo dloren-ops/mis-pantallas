@@ -94,4 +94,6 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
 
     coreLibraryDesugaring(libs.android.desugar.jdk.libs)
+
+    testImplementation("junit:junit:4.13.2")
 }
