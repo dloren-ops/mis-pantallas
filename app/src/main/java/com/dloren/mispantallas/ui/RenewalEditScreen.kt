@@ -116,14 +116,6 @@ fun RenewalEditScreen(
         viewModel.saveAll(allAccounts.applyRenewalEdit(acc, buildUpdated(acc), includeOthers)) { onDone() }
     }
 
-    /** La misma cuenta con el proveedor suele tener varios perfiles (una fila por perfil). */
-    fun sameEmailAccounts(acc: Account): List<Account> =
-        if (acc.email.isBlank()) {
-            listOf(acc)
-        } else {
-            allAccounts.filter { it.email.equals(acc.email, ignoreCase = true) }
-        }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -300,7 +292,7 @@ fun RenewalEditScreen(
             text = { Text(stringResource(R.string.renewal_delete_confirm_message)) },
             confirmButton = {
                 TextButton(onClick = {
-                    original?.let { acc -> viewModel.deleteAll(sameEmailAccounts(acc)) }
+                    original?.let { acc -> viewModel.deleteAll(allAccounts.profilesOfSameAccount(acc)) }
                     showDeleteConfirm = false
                     onDone()
                 }) { Text(stringResource(R.string.delete)) }
@@ -320,7 +312,7 @@ fun RenewalEditScreen(
                 TextButton(onClick = {
                     original?.let { acc ->
                         pausedAccountsViewModel.save(acc.email.trim(), acc.password.trim(), acc.platform.trim())
-                        viewModel.deleteAll(sameEmailAccounts(acc))
+                        viewModel.deleteAll(allAccounts.profilesOfSameAccount(acc))
                     }
                     showPauseConfirm = false
                     onDone()

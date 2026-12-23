@@ -256,16 +256,14 @@ fun AccountListScreen(
                 onAccountClick = onAccountClick,
                 onSend = { account -> WhatsAppHelper.sendToWhatsApp(context, account, whatsappMessage, whatsappFooter) },
                 onAssignPhoneAndSend = { account, phone ->
-                    val updated = account.copy(clientPhone = phone, startDateMillis = DateUtils.nowStartOfDayMillis())
+                    val updated = account.rentedTo(phone)
                     viewModel.save(updated) { WhatsAppHelper.sendToWhatsApp(context, updated, whatsappMessage, whatsappFooter) }
                 },
                 onSendRenewalReminder = { account ->
                     WhatsAppHelper.sendRenewalReminder(context, account, renewalReminderMessage)
                 },
                 allowStatusToggle = true,
-                onMarkAsRented = { account, phone ->
-                    viewModel.save(account.copy(clientPhone = phone, startDateMillis = DateUtils.nowStartOfDayMillis()))
-                },
+                onMarkAsRented = { account, phone -> viewModel.save(account.rentedTo(phone)) },
                 onMarkAsNew = { account -> viewModel.save(account.copy(clientPhone = "")) },
                 onDeleteSelected = if (isReadOnly) null else { toDelete -> viewModel.deleteAll(toDelete) },
                 emptyMessage = if (searchQuery.isBlank()) {

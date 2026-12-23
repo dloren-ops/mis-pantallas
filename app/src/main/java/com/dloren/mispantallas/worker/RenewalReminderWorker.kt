@@ -26,7 +26,8 @@ class RenewalReminderWorker(
         val providersDue = accounts.providerRenewals()
             .map { it.carrier }
             .filter { (it.providerRemainingDays() ?: Long.MAX_VALUE) <= thresholdDays }
-        NotificationHelper.notifyExpiring(applicationContext, (rentalsDue + providersDue).distinctBy { it.id })
+        NotificationHelper.notifyRentals(applicationContext, rentalsDue)
+        NotificationHelper.notifyProviders(applicationContext, providersDue)
         return Result.success()
     }
 }

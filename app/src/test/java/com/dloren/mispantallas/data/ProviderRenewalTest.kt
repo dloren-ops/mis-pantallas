@@ -60,6 +60,26 @@ class ProviderRenewalTest {
         assertEquals(30L, sold.remainingDays(now = daysFromToday(10)))
     }
 
+    @Test
+    fun `alquilar un perfil sin fecha del proveedor no le reinicia los dias`() {
+        val profile = created[1].copy(renewEveryDays = 30, providerStartMillis = 0L, startDateMillis = daysFromToday(-20))
+
+        val sold = profile.rentedTo("573001234567", startMillis = today)
+
+        assertEquals(10L, profile.providerRemainingDays(now = today))
+        assertEquals(10L, sold.providerRemainingDays(now = today))
+        assertEquals("573001234567" to 30L, sold.clientPhone to sold.remainingDays(now = today))
+    }
+
+    @Test
+    fun `alquilar un perfil con fecha del proveedor o sin renovacion no se la cambia`() {
+        val carrier = created[0].copy(startDateMillis = daysFromToday(-20)).renewedOn(daysFromToday(-5))
+        val other = created[1].copy(startDateMillis = daysFromToday(-20))
+
+        assertEquals(daysFromToday(-5), carrier.rentedTo("Ana", startMillis = today).providerStartMillis)
+        assertEquals(0L, other.rentedTo("Ana", startMillis = today).providerStartMillis)
+    }
+
     // --- Días que le faltan a cada cliente ---
 
     @Test
@@ -255,6 +275,76 @@ class ProviderRenewalTest {
         val saved = accounts.applyRenewalEdit(accounts[0], edited, includeOthers = false)
 
         assertTrue(saved.providerRenewals().isEmpty())
+    }
+
+    // --- Pausar o eliminar la cuenta ---
+
+    @Test
+    fun `pausar o eliminar una cuenta no incluye la de otra plataforma con el mismo correo`() {
+        val disney = profiles(2, email = " Cuenta@correo.com", platform = "Disney+ Premium", firstId = 100L)
+
+        assertEquals(created, (created + disney).profilesOfSameAccount(created[2]))
+        assertEquals(disney, (created + disney).profilesOfSameAccount(disney[0]))
+    }
+
+    @Test
+    fun `una cuenta sin correo va sola`() {
+        val noEmail = profiles(2, email = "")
+
+        assertEquals(listOf(noEmail[1]), noEmail.profilesOfSameAccount(noEmail[1]))
+    }
+
+    // --- Correo y contraseña desde Editar cuenta ---
+
+    @Test
+    fun `si cambian correo y contrasena los demas perfiles reciben los dos`() {
+        val edited = created[0].copy(email = "nueva@correo.com", password = "otra")
+        val differentPassword = created[2].copy(password = "vieja", clientPhone = "Ana")
+
+        val synced = listOf(created[1], differentPassword).map { it.withLoginOf(created[0], edited) }
+
+        assertEquals(
+            listOf(
+                created[1].copy(email = "nueva@correo.com", password = "otra"),
+                differentPassword.copy(email = "nueva@correo.com", password = "otra")
+            ),
+            synced
+        )
+    }
+
+    @Test
+    fun `si solo cambia el correo cada perfil conserva su contrasena`() {
+        val differentPassword = created[1].copy(password = "distinta")
+
+        for (edited in listOf(created[0], created[0].copy(password = "")).map { it.copy(email = "nueva@correo.com") }) {
+            assertEquals(
+                differentPassword.copy(email = "nueva@correo.com"),
+                differentPassword.withLoginOf(created[0], edited)
+            )
+        }
+    }
+
+    @Test
+    fun `otra plataforma con su propia contrasena la conserva`() {
+        val edited = created[0].copy(email = "nueva@correo.com", password = "otra")
+        val (samePassword, ownPassword) = profiles(2, platform = "Disney+ Premium", firstId = 100L)
+            .let { it[0] to it[1].copy(password = "solo disney") }
+
+        assertEquals("otra", samePassword.withLoginOf(created[0], edited).password)
+        assertEquals("solo disney", ownPassword.withLoginOf(created[0], edited).password)
+        assertEquals("nueva@correo.com", ownPassword.withLoginOf(created[0], edited).email)
+    }
+
+    // --- Perfiles que llegan de un respaldo ---
+
+    @Test
+    fun `el perfil que se suma a una cuenta con renovacion no trae otra`() {
+        val older = created[4].copy(id = 0L).renewedOn(daysFromToday(-40))
+
+        assertEquals(created[4].copy(id = 0L), older.joining(created.take(4)))
+        // En una cuenta que no la tiene, o en otra cuenta, se queda con la suya.
+        assertEquals(older, older.joining(created.drop(1)))
+        assertEquals(older, older.joining(profiles(1, platform = "Disney+").map { it.renewedOn(today) }))
     }
 
     // --- Que la cuenta no desaparezca de Renovaciones ---

@@ -54,6 +54,7 @@ import com.dloren.mispantallas.ui.SavedCredentialsViewModel
 import com.dloren.mispantallas.ui.SettingsScreen
 import com.dloren.mispantallas.ui.SettingsViewModel
 import com.dloren.mispantallas.ui.WhatsappMessageScreen
+import com.dloren.mispantallas.ui.showImportResult
 import com.dloren.mispantallas.ui.theme.MisPantallasTheme
 import com.dloren.mispantallas.util.AccountBackup
 import com.dloren.mispantallas.util.WhatsAppHelper
@@ -75,8 +76,8 @@ class MainActivity : ComponentActivity() {
     // Cuenta recibida desde un "Compartir" de WhatsApp, pendiente de mostrar.
     private var pendingShared by mutableStateOf<Account?>(null)
 
-    // true si la app se abrió tocando el recordatorio de vencimientos.
-    private var pendingOpenRenewals by mutableStateOf(false)
+    // Pantalla que hay que abrir porque se tocó un recordatorio de vencimientos.
+    private var pendingReminderRoute by mutableStateOf<String?>(null)
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -88,11 +89,11 @@ class MainActivity : ComponentActivity() {
         // Solo procesamos el intent de arranque en un inicio "en frío": si savedInstanceState
         // no es null, esta Activity se está recreando (rotación, o Android la restauró tras
         // matarla en segundo plano) con el mismo intent original, y reprocesarlo volvería a
-        // importar/duplicar cuentas que ya se agregaron (o incluso que ya borraste).
+        // importar cuentas (incluso las que ya borraste) o a abrir la pantalla del recordatorio.
         if (savedInstanceState == null) {
             handleShareIntent(intent)
+            pendingReminderRoute = reminderRoute(intent)
         }
-        pendingOpenRenewals = intent?.getBooleanExtra(EXTRA_OPEN_RENEWALS, false) == true
         requestNotificationPermissionIfNeeded()
         ReminderScheduler.schedule(this)
 
@@ -138,13 +139,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Si se abrió la app desde el recordatorio de vencimientos, vamos directo
-                // a Renovaciones una vez resuelta la licencia.
-                LaunchedEffect(licenseState, pendingOpenRenewals) {
+                // Si se abrió la app desde un recordatorio de vencimientos, vamos directo a
+                // la pantalla donde está lo que vence una vez resuelta la licencia.
+                LaunchedEffect(licenseState, pendingReminderRoute) {
                     val isResolved = licenseState is LicenseState.Client || licenseState is LicenseState.Admin
-                    if (isResolved && pendingOpenRenewals) {
-                        pendingOpenRenewals = false
-                        navController.navigate(Routes.RENEWALS)
+                    val route = pendingReminderRoute
+                    if (isResolved && route != null) {
+                        pendingReminderRoute = null
+                        navController.navigate(route) { launchSingleTop = true }
                     }
                 }
 
@@ -329,9 +331,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShareIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_OPEN_RENEWALS, false)) {
-            pendingOpenRenewals = true
-        }
+        reminderRoute(intent)?.let { pendingReminderRoute = it }
+    }
+
+    /** La pantalla que abre el recordatorio que trajo este intent; null si no vino de uno. */
+    private fun reminderRoute(intent: Intent?): String? = when {
+        intent?.getBooleanExtra(EXTRA_OPEN_RENEWALS, false) == true -> Routes.RENEWALS
+        intent?.getBooleanExtra(EXTRA_OPEN_RENTALS, false) == true -> Routes.LIST
+        else -> null
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -393,8 +400,7 @@ class MainActivity : ComponentActivity() {
                 text?.let { runCatching { AccountBackup.fromJson(it) }.getOrNull() }
             }
             if (backup != null) {
-                viewModel.importBackup(backup)
-                Toast.makeText(this@MainActivity, R.string.import_success, Toast.LENGTH_SHORT).show()
+                viewModel.importBackup(backup) { result -> showImportResult(this@MainActivity, result) }
             } else {
                 Toast.makeText(this@MainActivity, R.string.import_error, Toast.LENGTH_LONG).show()
             }
@@ -423,5 +429,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_RENEWALS = "extra_open_renewals"
+        const val EXTRA_OPEN_RENTALS = "extra_open_rentals"
     }
 }

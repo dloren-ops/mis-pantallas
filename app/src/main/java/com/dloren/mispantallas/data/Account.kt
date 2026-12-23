@@ -78,6 +78,20 @@ data class Account(
         if (renewEveryDays <= 0) return null
         return ChronoUnit.DAYS.between(DateUtils.toLocalDate(now), providerEndLocalDate)
     }
+
+    /**
+     * Este perfil alquilado a [client], con sus días contados desde [startMillis]. Lo que falta
+     * con el proveedor no cambia: si seguía la fecha del alquiler, se queda en la que tenía.
+     */
+    fun rentedTo(client: String, startMillis: Long = DateUtils.nowStartOfDayMillis()): Account = copy(
+        clientPhone = client,
+        startDateMillis = startMillis,
+        providerStartMillis = if (renewEveryDays > 0 && providerStartMillis == 0L) {
+            startDateMillis
+        } else {
+            providerStartMillis
+        }
+    )
 }
 
 /**

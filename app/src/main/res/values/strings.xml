@@ -31,6 +31,9 @@
     <string name="email_sync_yes">Actualizar seleccionadas</string>
     <string name="email_sync_no">No, dejar solo esta</string>
     <string name="email_sync_no_client">Sin cliente asignado</string>
+    <string name="login_sync_confirm_title">Correo y contraseña cambiados</string>
+    <string name="login_sync_confirm_message">Encontramos %1$d pantalla(s) más con el correo anterior. Elegí a cuáles ponerles también el correo %2$s y la contraseña nueva:</string>
+    <string name="login_sync_keeps_password">Solo se le cambia el correo: su contraseña es otra.</string>
 
     <!-- Avisar por WhatsApp a los clientes afectados por un cambio de correo masivo -->
     <string name="email_notify_title">Avisar a los clientes</string>
@@ -109,6 +112,11 @@
     <string name="import_data">Importar datos</string>
     <string name="export_success">Datos exportados correctamente.</string>
     <string name="import_success">Datos importados correctamente.</string>
+    <plurals name="import_only_missing">
+        <item quantity="one">Se agregó %1$d pantalla. Las demás ya estaban y quedaron igual.</item>
+        <item quantity="other">Se agregaron %1$d pantallas. Las demás ya estaban y quedaron igual.</item>
+    </plurals>
+    <string name="import_nothing_missing">No se agregó ninguna pantalla: ya estaban todas y quedaron igual.</string>
     <string name="import_error">No se pudo leer el archivo. Verificá que sea un respaldo válido.</string>
     <string name="send_backup_email">Enviar respaldo por correo</string>
     <string name="backup_email_subject">Respaldo de Mis Pantallas — %1$s</string>
@@ -161,16 +169,18 @@
     <string name="renewal_others_yes">Sí, para toda la cuenta</string>
     <string name="renewal_others_no">No, dejarlos como están</string>
     <string name="renewal_delete_confirm_title">Eliminar cuenta del proveedor</string>
-    <string name="renewal_delete_confirm_message">Esto elimina esta cuenta y todas las pantallas de "Mis Pantallas" que usen el mismo correo. No se puede deshacer. ¿Continuar?</string>
+    <string name="renewal_delete_confirm_message">Esto elimina esta cuenta y todos sus perfiles de \"Mis Pantallas\". Si usás el mismo correo en otra plataforma, esa no se toca. No se puede deshacer. ¿Continuar?</string>
     <string name="renewal_pause_action">Pasar a cuentas en pausa</string>
     <string name="renewal_pause_confirm_title">Pasar a cuentas en pausa</string>
-    <string name="renewal_pause_confirm_message">Esto guarda el correo y la contraseña en "Cuentas en pausa" y elimina esta cuenta (y las pantallas con el mismo correo) de "Mis Pantallas". Ya no aparecerá en Renovaciones. ¿Continuar?</string>
+    <string name="renewal_pause_confirm_message">Esto guarda el correo y la contraseña en \"Cuentas en pausa\" y elimina esta cuenta y todos sus perfiles de \"Mis Pantallas\". Ya no aparecerá en Renovaciones. Si usás el mismo correo en otra plataforma, esa no se toca. ¿Continuar?</string>
 
     <!-- Recordatorios (notificaciones) -->
     <string name="notification_channel_renewals">Vencimientos y renovaciones</string>
     <string name="notification_renewals_title">Pantallas por vencer</string>
+    <string name="notification_providers_title">Renovar con el proveedor</string>
     <string name="notification_single_body">%1$s (%2$s) necesita renovación</string>
     <string name="notification_multiple_body">%1$d pantallas están por vencer o ya vencieron</string>
+    <string name="notification_providers_multiple_body">%1$d cuentas están por vencer o ya vencieron</string>
     <string name="notification_generic_platform">Cuenta</string>
 
     <!-- Clientes -->

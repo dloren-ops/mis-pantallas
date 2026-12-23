@@ -57,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
 import com.dloren.mispantallas.data.Payment
+import com.dloren.mispantallas.data.newPasswordSince
+import com.dloren.mispantallas.data.withLoginOf
 import com.dloren.mispantallas.util.DAY_PRESETS
 import com.dloren.mispantallas.util.DateUtils
 import com.dloren.mispantallas.util.WhatsAppHelper
@@ -502,10 +504,20 @@ fun AccountFormScreen(
     }
 
     if (siblingsToSync.isNotEmpty()) {
-        val newEmail = email.trim()
+        val edited = buildAccount()
+        val original = allAccounts.firstOrNull { it.id == accountId } ?: edited
+        val passwordChanged = edited.newPasswordSince(original) != null
+        // Cómo queda cada una si se elige.
+        val synced = siblingsToSync.map { it.withLoginOf(original, edited) }
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(stringResource(R.string.email_sync_confirm_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (passwordChanged) R.string.login_sync_confirm_title else R.string.email_sync_confirm_title
+                    )
+                )
+            },
             text = {
                 Column(
                     modifier = Modifier
@@ -514,9 +526,13 @@ fun AccountFormScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        stringResource(R.string.email_sync_confirm_message, siblingsToSync.size, newEmail)
+                        stringResource(
+                            if (passwordChanged) R.string.login_sync_confirm_message else R.string.email_sync_confirm_message,
+                            synced.size,
+                            edited.email
+                        )
                     )
-                    siblingsToSync.forEach { sibling ->
+                    synced.forEach { sibling ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -549,6 +565,13 @@ fun AccountFormScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (passwordChanged && sibling.password != edited.password) {
+                                    Text(
+                                        text = stringResource(R.string.login_sync_keeps_password),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -556,8 +579,7 @@ fun AccountFormScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val updated = listOf(buildAccount()) +
-                        siblingsToSync.filter { selectedSiblingIds.contains(it.id) }.map { it.copy(email = newEmail) }
+                    val updated = listOf(edited) + synced.filter { selectedSiblingIds.contains(it.id) }
                     siblingsToSync = emptyList()
                     viewModel.saveAll(updated) {
                         val toNotify = updated.filter { it.clientPhone.isNotBlank() }
@@ -573,7 +595,7 @@ fun AccountFormScreen(
             dismissButton = {
                 TextButton(onClick = {
                     siblingsToSync = emptyList()
-                    viewModel.save(buildAccount()) { onDone() }
+                    viewModel.save(edited) { onDone() }
                 }) { Text(stringResource(R.string.email_sync_no)) }
             }
         )

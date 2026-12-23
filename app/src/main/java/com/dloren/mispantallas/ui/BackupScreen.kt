@@ -1,5 +1,6 @@
 package com.dloren.mispantallas.ui
 
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dloren.mispantallas.R
+import com.dloren.mispantallas.data.ImportResult
 import com.dloren.mispantallas.util.AccountBackup
 import com.dloren.mispantallas.util.BackupShareHelper
 import kotlinx.coroutines.Dispatchers
@@ -76,8 +78,7 @@ fun BackupScreen(
                     }.getOrNull()
                 }
                 if (imported != null) {
-                    viewModel.importBackup(imported)
-                    Toast.makeText(context, R.string.import_success, Toast.LENGTH_SHORT).show()
+                    viewModel.importBackup(imported) { result -> showImportResult(context, result) }
                 } else {
                     Toast.makeText(context, R.string.import_error, Toast.LENGTH_LONG).show()
                 }
@@ -126,6 +127,16 @@ fun BackupScreen(
             }
         }
     }
+}
+
+/** Dice cómo quedó la importación: también si había pantallas que no se repitieron. */
+internal fun showImportResult(context: Context, result: ImportResult) {
+    val text = when {
+        result.alreadyThere == 0 -> context.getString(R.string.import_success)
+        result.added == 0 -> context.getString(R.string.import_nothing_missing)
+        else -> context.resources.getQuantityString(R.plurals.import_only_missing, result.added, result.added)
+    }
+    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 }
 
 private fun defaultBackupFileName(): String {

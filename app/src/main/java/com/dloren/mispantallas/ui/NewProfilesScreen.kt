@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.newestFirst
-import com.dloren.mispantallas.util.DateUtils
 import com.dloren.mispantallas.util.WhatsAppHelper
 
 /**
@@ -91,17 +90,14 @@ fun NewProfilesScreen(
                 onAccountClick = onAccountClick,
                 onSend = { account -> WhatsAppHelper.sendToWhatsApp(context, account, whatsappMessage, whatsappFooter) },
                 onAssignPhoneAndSend = { account, phone ->
-                    val updated = account.copy(clientPhone = phone, startDateMillis = DateUtils.nowStartOfDayMillis())
+                    val updated = account.rentedTo(phone)
                     viewModel.save(updated) { WhatsAppHelper.sendToWhatsApp(context, updated, whatsappMessage, whatsappFooter) }
                 },
                 allowStatusToggle = true,
-                onMarkAsRented = { account, phone ->
-                    viewModel.save(account.copy(clientPhone = phone, startDateMillis = DateUtils.nowStartOfDayMillis()))
-                },
+                onMarkAsRented = { account, phone -> viewModel.save(account.rentedTo(phone)) },
                 onMarkAsNew = { account -> viewModel.save(account.copy(clientPhone = "")) },
                 onSendSelected = if (isReadOnly) null else { selected, phone ->
-                    val today = DateUtils.nowStartOfDayMillis()
-                    val updated = selected.map { it.copy(clientPhone = phone, startDateMillis = today) }
+                    val updated = selected.map { it.rentedTo(phone) }
                     viewModel.saveAll(updated) {
                         WhatsAppHelper.sendMultipleToWhatsApp(context, updated, phone, whatsappMessage, whatsappFooter)
                     }

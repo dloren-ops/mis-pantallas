@@ -84,7 +84,7 @@ fun List<Account>.applyRenewalEdit(
     includeOthers: Boolean
 ): List<Account> {
     val newEmail = edited.email.takeIf { it.isNotBlank() && it != original.email }
-    val newPassword = edited.password.takeIf { it.isNotBlank() && it != original.password }
+    val newPassword = edited.newPasswordSince(original)
     val renewalChanged = !edited.hasSameRenewal(original)
     val siblings = profilesOfSameAccount(original)
         .filter { it.id != original.id }
@@ -100,6 +100,35 @@ fun List<Account>.applyRenewalEdit(
         }
     return listOf(edited) + siblings
 }
+
+/**
+ * Cómo queda este perfil, que tenía el correo de [original], cuando en "Editar cuenta" se elige
+ * pasarlo también al correo de [edited]. Si además cambió la contraseña, la nueva va en los
+ * perfiles de la misma cuenta y en los de otra plataforma que tenían la misma; una plataforma con
+ * contraseña propia conserva la suya.
+ */
+fun Account.withLoginOf(original: Account, edited: Account): Account {
+    val sharedPassword = isSameProviderAccount(original) || password == original.password
+    return copy(
+        email = edited.email,
+        password = edited.newPasswordSince(original)?.takeIf { sharedPassword } ?: password
+    )
+}
+
+/** La contraseña que se le puso después de [original]; null si no cambió o se dejó en blanco. */
+fun Account.newPasswordSince(original: Account): String? =
+    password.takeIf { it.isNotBlank() && it != original.password }
+
+/**
+ * Este perfil al sumarlo a los de [existing]: si su cuenta ya tiene renovación ahí, vale esa y no
+ * la que traía, que puede ser más vieja.
+ */
+fun Account.joining(existing: List<Account>): Account =
+    if (existing.any { it.renewEveryDays > 0 && it.isSameProviderAccount(this) }) {
+        copy(renewEveryDays = 0, providerStartMillis = 0L)
+    } else {
+        this
+    }
 
 /**
  * Evita que una cuenta desaparezca de Renovaciones porque el perfil que llevaba la renovación
