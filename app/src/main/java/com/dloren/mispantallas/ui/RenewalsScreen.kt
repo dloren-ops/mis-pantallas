@@ -31,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -81,6 +82,7 @@ fun RenewalsScreen(
     // Cuentas con la lista de clientes abierta. Al entrar están todas cerradas; las que se abren
     // siguen así al volver de editar una cuenta o de WhatsApp.
     var expandedIds by rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    var accountToRenew by remember { mutableStateOf<Account?>(null) }
 
     Scaffold(
         topBar = {
@@ -128,12 +130,22 @@ fun RenewalsScreen(
                             },
                             onSendReminder = { account ->
                                 WhatsAppHelper.sendRenewalReminder(context, account, renewalReminderMessage)
-                            }
+                            },
+                            onRenew = { accountToRenew = it }
                         )
                     }
                 }
             }
         }
+    }
+
+    accountToRenew?.let { account ->
+        RenewRentalDialog(
+            account = account,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = { accountToRenew = null }
+        )
     }
 }
 
@@ -146,7 +158,8 @@ private fun RenewalCard(
     isReadOnly: Boolean,
     onClick: () -> Unit,
     onSend: (Account) -> Unit,
-    onSendReminder: (Account) -> Unit
+    onSendReminder: (Account) -> Unit,
+    onRenew: (Account) -> Unit
 ) {
     val account = renewal.carrier
     val today = rememberToday()
@@ -221,7 +234,8 @@ private fun RenewalCard(
                             today = today,
                             isReadOnly = isReadOnly,
                             onSend = { onSend(rented) },
-                            onSendReminder = { onSendReminder(rented) }
+                            onSendReminder = { onSendReminder(rented) },
+                            onRenew = { onRenew(rented) }
                         )
                     }
                 }
@@ -248,7 +262,8 @@ private fun RenewalClientRow(
     today: Long,
     isReadOnly: Boolean,
     onSend: () -> Unit,
-    onSendReminder: () -> Unit
+    onSendReminder: () -> Unit,
+    onRenew: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -257,7 +272,7 @@ private fun RenewalClientRow(
         Column(modifier = Modifier.weight(1f)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = account.clientPhone,
+                    text = account.client.label,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -272,6 +287,9 @@ private fun RenewalClientRow(
             }
         }
         if (!isReadOnly) {
+            if (account.isExpired(today) || account.isDueSoon(today)) {
+                TextButton(onClick = onRenew) { Text(stringResource(R.string.renew)) }
+            }
             IconButton(onClick = onSendReminder) {
                 Icon(
                     Icons.Filled.NotificationsActive,
@@ -292,7 +310,7 @@ private fun RenewalClientRow(
 
 /** Los días de alquiler que le quedan al cliente: en rojo si ya se le venció o está por vencerse. */
 @Composable
-private fun ClientDaysLabel(account: Account, today: Long) {
+internal fun ClientDaysLabel(account: Account, today: Long) {
     val days = account.remainingDays(today)
     Text(
         text = when {

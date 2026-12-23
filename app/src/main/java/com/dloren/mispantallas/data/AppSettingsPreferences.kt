@@ -22,7 +22,9 @@ class AppSettingsPreferences(private val context: Context) {
 
     private val whatsappMessageKey = stringPreferencesKey("whatsapp_message")
     private val whatsappFooterKey = stringPreferencesKey("whatsapp_footer")
+    private val loginChangeMessageKey = stringPreferencesKey("login_change_message")
     private val renewalReminderMessageKey = stringPreferencesKey("renewal_reminder_message")
+    private val renewalConfirmationMessageKey = stringPreferencesKey("renewal_confirmation_message")
     private val reminderDaysKey = intPreferencesKey("reminder_days")
     private val savedPlatformsKey = stringSetPreferencesKey("saved_platforms")
 
@@ -37,8 +39,18 @@ class AppSettingsPreferences(private val context: Context) {
     }
 
     /** Vacío significa "usar el mensaje predeterminado". */
+    val loginChangeMessage: Flow<String> = context.appSettingsDataStore.data.map { prefs ->
+        prefs[loginChangeMessageKey] ?: ""
+    }
+
+    /** Vacío significa "usar el mensaje predeterminado". */
     val renewalReminderMessage: Flow<String> = context.appSettingsDataStore.data.map { prefs ->
         prefs[renewalReminderMessageKey] ?: ""
+    }
+
+    /** Vacío significa "usar el mensaje predeterminado". */
+    val renewalConfirmationMessage: Flow<String> = context.appSettingsDataStore.data.map { prefs ->
+        prefs[renewalConfirmationMessageKey] ?: ""
     }
 
     val reminderDays: Flow<Int> = context.appSettingsDataStore.data.map { prefs ->
@@ -58,8 +70,16 @@ class AppSettingsPreferences(private val context: Context) {
         context.appSettingsDataStore.edit { prefs -> prefs[whatsappFooterKey] = footer }
     }
 
+    suspend fun saveLoginChangeMessage(message: String) {
+        context.appSettingsDataStore.edit { prefs -> prefs[loginChangeMessageKey] = message }
+    }
+
     suspend fun saveRenewalReminderMessage(message: String) {
         context.appSettingsDataStore.edit { prefs -> prefs[renewalReminderMessageKey] = message }
+    }
+
+    suspend fun saveRenewalConfirmationMessage(message: String) {
+        context.appSettingsDataStore.edit { prefs -> prefs[renewalConfirmationMessageKey] = message }
     }
 
     suspend fun saveReminderDays(days: Int) {

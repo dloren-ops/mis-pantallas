@@ -8,6 +8,8 @@ import com.dloren.mispantallas.data.Account
 import com.dloren.mispantallas.data.AccountRepository
 import com.dloren.mispantallas.data.AppDatabase
 import com.dloren.mispantallas.data.BackupRepository
+import com.dloren.mispantallas.data.ImportResult
+import com.dloren.mispantallas.data.Payment
 import com.dloren.mispantallas.util.BackupData
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,8 +18,7 @@ import kotlinx.coroutines.launch
 
 class AccountViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val repository: AccountRepository =
-        AccountRepository(AppDatabase.getInstance(app).accountDao())
+    private val repository = AccountRepository(AppDatabase.getInstance(app))
 
     private val backupRepository = BackupRepository(AppDatabase.getInstance(app))
 
@@ -60,6 +61,14 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Guarda la renovación de un alquiler y, si el cliente pagó, su [payment]. */
+    fun renew(account: Account, payment: Payment?, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            repository.renew(account, payment)
+            onSaved()
+        }
+    }
+
     fun delete(account: Account) {
         viewModelScope.launch { repository.delete(account) }
     }
@@ -72,12 +81,9 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
     /** Todo lo que va en el respaldo: cuentas, cuentas en pausa, correos guardados y pagos. */
     suspend fun exportBackup(): BackupData = backupRepository.export()
 
-    /** Restaura un respaldo completo (se agrega a lo que ya hay). */
-    fun importBackup(data: BackupData, onDone: () -> Unit = {}) {
-        viewModelScope.launch {
-            backupRepository.import(data)
-            onDone()
-        }
+    /** Restaura un respaldo: agrega lo que falta y deja como está lo que ya hay. */
+    fun importBackup(data: BackupData, onDone: (ImportResult) -> Unit) {
+        viewModelScope.launch { onDone(backupRepository.import(data)) }
     }
 
     /** Inserta cuentas nuevas (p. ej. perfiles generados en bloque), siempre como filas nuevas. */

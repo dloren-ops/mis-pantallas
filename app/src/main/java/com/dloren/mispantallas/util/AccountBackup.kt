@@ -4,6 +4,7 @@ import com.dloren.mispantallas.data.Account
 import com.dloren.mispantallas.data.PausedAccount
 import com.dloren.mispantallas.data.Payment
 import com.dloren.mispantallas.data.SavedCredential
+import com.dloren.mispantallas.data.clientFrom
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,8 +14,13 @@ data class BackupData(
     val pausedAccounts: List<PausedAccount> = emptyList(),
     val savedCredentials: List<SavedCredential> = emptyList(),
     /** [Payment.accountId] apunta al `id` de la cuenta *dentro del respaldo*. */
-    val payments: List<Payment> = emptyList()
-)
+    val payments: List<Payment> = emptyList(),
+    /** De qué copia automática es (ver [com.dloren.mispantallas.data.AutoBackupState]); vacío si se hizo a mano. */
+    val autoBackupId: String = ""
+) {
+    val isEmpty: Boolean
+        get() = accounts.isEmpty() && pausedAccounts.isEmpty() && savedCredentials.isEmpty() && payments.isEmpty()
+}
 
 /**
  * Respaldo local en un archivo JSON (exportar/importar desde el teléfono).
@@ -29,6 +35,7 @@ object AccountBackup {
     fun toJson(data: BackupData): String {
         val root = JSONObject()
         root.put("version", VERSION)
+        if (data.autoBackupId.isNotBlank()) root.put("autoBackupId", data.autoBackupId)
         root.put("accounts", JSONArray().apply { data.accounts.forEach { put(accountToJson(it)) } })
         root.put("pausedAccounts", JSONArray().apply {
             data.pausedAccounts.forEach {
@@ -52,6 +59,9 @@ object AccountBackup {
         })
         return root.toString(2)
     }
+
+    /** Como [fromJson], pero null si el texto no es un respaldo. */
+    fun fromJsonOrNull(json: String): BackupData? = runCatching { fromJson(json) }.getOrNull()
 
     fun fromJson(json: String): BackupData {
         val trimmed = json.trim()
@@ -84,7 +94,8 @@ object AccountBackup {
                     dateMillis = it.optLong("dateMillis", System.currentTimeMillis()),
                     note = it.optString("note")
                 )
-            }
+            },
+            autoBackupId = root.optString("autoBackupId")
         )
     }
 
@@ -95,6 +106,7 @@ object AccountBackup {
         put("profileName", account.profileName)
         put("pin", account.pin)
         put("platform", account.platform)
+        put("clientName", account.clientName)
         put("clientPhone", account.clientPhone)
         put("durationDays", account.durationDays)
         put("startDateMillis", account.startDateMillis)
@@ -106,6 +118,8 @@ object AccountBackup {
     }
 
     private fun parseAccounts(array: JSONArray): List<Account> = array.objects().map { obj ->
+        // Los respaldos de antes de separar el nombre del WhatsApp traen cualquiera de los dos en "clientPhone".
+        val client = clientFrom(obj.optString("clientName"), obj.optString("clientPhone"))
         Account(
             // El id original solo sirve para volver a enlazar los pagos al importar;
             // al guardar se inserta como cuenta nueva.
@@ -115,7 +129,8 @@ object AccountBackup {
             profileName = obj.optString("profileName"),
             pin = obj.optString("pin"),
             platform = obj.optString("platform"),
-            clientPhone = obj.optString("clientPhone"),
+            clientName = client.name,
+            clientPhone = client.phone,
             durationDays = obj.optInt("durationDays", 30),
             startDateMillis = obj.optLong("startDateMillis", System.currentTimeMillis()),
             status = obj.optString("status", "SOLD"),

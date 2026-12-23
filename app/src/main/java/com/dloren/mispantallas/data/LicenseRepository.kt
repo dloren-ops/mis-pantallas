@@ -1,9 +1,7 @@
 package com.dloren.mispantallas.data
 
-import com.dloren.mispantallas.util.DAYS_PER_MONTH
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
-import java.util.concurrent.TimeUnit
 
 class LicenseRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -59,18 +57,13 @@ class LicenseRepository(
         clients.document(code).update("boundDeviceId", "").await()
     }
 
-    /**
-     * Activa o renueva un cliente por [months] meses. Si el cliente sigue activo,
-     * la extensión se suma a su vencimiento actual; si ya venció, cuenta desde ahora.
-     */
+    /** Activa o renueva un cliente por [months] meses, ver [expiryAfter]. */
     suspend fun activate(code: String, months: Int) {
         val now = System.currentTimeMillis()
-        val current = fetchByCode(code)
-        val base = maxOf(current?.expiresAtMillis ?: 0L, now)
-        val newExpiresAt = base + TimeUnit.DAYS.toMillis(months * DAYS_PER_MONTH.toLong())
+        val current = fetchByCode(code) ?: ClientLicense(code = code)
         clients.document(code).update(
             mapOf(
-                "expiresAtMillis" to newExpiresAt,
+                "expiresAtMillis" to current.expiryAfter(months, now),
                 "activatedAtMillis" to now
             )
         ).await()

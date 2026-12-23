@@ -60,15 +60,35 @@ class ProviderRenewalTest {
         assertEquals(30L, sold.remainingDays(now = daysFromToday(10)))
     }
 
+    @Test
+    fun `alquilar un perfil sin fecha del proveedor no le reinicia los dias`() {
+        val profile = created[1].copy(renewEveryDays = 30, providerStartMillis = 0L, startDateMillis = daysFromToday(-20))
+
+        val sold = profile.rentedTo(Client("Ana", "573001234567"), startMillis = today)
+
+        assertEquals(10L, profile.providerRemainingDays(now = today))
+        assertEquals(10L, sold.providerRemainingDays(now = today))
+        assertEquals(Client("Ana", "573001234567") to 30L, sold.client to sold.remainingDays(now = today))
+    }
+
+    @Test
+    fun `alquilar un perfil con fecha del proveedor o sin renovacion no se la cambia`() {
+        val carrier = created[0].copy(startDateMillis = daysFromToday(-20)).renewedOn(daysFromToday(-5))
+        val other = created[1].copy(startDateMillis = daysFromToday(-20))
+
+        assertEquals(daysFromToday(-5), carrier.rentedTo(Client("Ana"), startMillis = today).providerStartMillis)
+        assertEquals(0L, other.rentedTo(Client("Ana"), startMillis = today).providerStartMillis)
+    }
+
     // --- Días que le faltan a cada cliente ---
 
     @Test
     fun `cada cliente cuenta desde el dia en que se le alquilo`() {
         val profiles = created.take(4)
         val account = listOf(
-            profiles[0].copy(clientPhone = "Ana", startDateMillis = today),
-            profiles[1].copy(clientPhone = "Luis", startDateMillis = daysFromToday(2)),
-            profiles[2].copy(clientPhone = "Sara", startDateMillis = daysFromToday(2), durationDays = 15),
+            profiles[0].copy(clientName = "Ana", startDateMillis = today),
+            profiles[1].copy(clientName = "Luis", startDateMillis = daysFromToday(2)),
+            profiles[2].copy(clientName = "Sara", startDateMillis = daysFromToday(2), durationDays = 15),
             profiles[3]
         )
         val now = daysFromToday(14)
@@ -85,7 +105,7 @@ class ProviderRenewalTest {
         val account = listOf(-5L, 0L, 1L, 2L, 3L, 4L, 30L).mapIndexed { index, daysLeft ->
             created.first().copy(
                 id = index + 1L,
-                clientPhone = "cliente $index",
+                clientName = "cliente $index",
                 startDateMillis = daysFromToday(daysLeft - 30)
             )
         }
@@ -98,7 +118,7 @@ class ProviderRenewalTest {
     @Test
     fun `quien tiene toda la cuenta es un solo cliente en el aviso`() {
         val renewal = created.take(4)
-            .map { it.copy(clientPhone = "Ana", startDateMillis = daysFromToday(-28)) }
+            .map { it.copy(clientName = "Ana", startDateMillis = daysFromToday(-28)) }
             .providerRenewals()
             .single()
 
@@ -129,27 +149,27 @@ class ProviderRenewalTest {
 
     @Test
     fun `no se mezclan cuentas de otro correo ni de otra plataforma`() {
-        val netflix = created.map { it.copy(clientPhone = "111") }
+        val netflix = created.map { it.copy(clientName = "111") }
         val disney = profiles(2, platform = "Disney+ Premium", firstId = 100L)
             .withProviderRenewal(renewEveryDays = 10, startMillis = today)
-            .map { it.copy(clientPhone = "222") }
-        val other = profiles(1, email = "otra@correo.com", firstId = 200L).map { it.copy(clientPhone = "333") }
+            .map { it.copy(clientName = "222") }
+        val other = profiles(1, email = "otra@correo.com", firstId = 200L).map { it.copy(clientName = "333") }
 
         val renewals = (netflix + disney + other).providerRenewals()
 
         // Primero la que vence antes; la que no tiene renovación no aparece.
         assertEquals(listOf("Disney+ Premium", "Netflix"), renewals.map { it.carrier.platform })
-        assertEquals(listOf(setOf("222"), setOf("111")), renewals.map { r -> r.rented.map { it.clientPhone }.toSet() })
+        assertEquals(listOf(setOf("222"), setOf("111")), renewals.map { r -> r.rented.map { it.clientName }.toSet() })
     }
 
     @Test
     fun `el correo se reconoce aunque cambien mayusculas o espacios`() {
         val accounts = listOf(
             created[0],
-            created[1].copy(email = " Cuenta@Correo.com ", platform = "netflix", clientPhone = "111")
+            created[1].copy(email = " Cuenta@Correo.com ", platform = "netflix", clientName = "111")
         )
 
-        assertEquals(listOf("111"), accounts.providerRenewals().single().rented.map { it.clientPhone })
+        assertEquals(listOf("111"), accounts.providerRenewals().single().rented.map { it.clientName })
     }
 
     @Test
@@ -255,6 +275,139 @@ class ProviderRenewalTest {
         val saved = accounts.applyRenewalEdit(accounts[0], edited, includeOthers = false)
 
         assertTrue(saved.providerRenewals().isEmpty())
+    }
+
+    // --- Pausar o eliminar la cuenta ---
+
+    @Test
+    fun `pausar o eliminar una cuenta no incluye la de otra plataforma con el mismo correo`() {
+        val disney = profiles(2, email = " Cuenta@correo.com", platform = "Disney+ Premium", firstId = 100L)
+
+        assertEquals(created, (created + disney).profilesOfSameAccount(created[2]))
+        assertEquals(disney, (created + disney).profilesOfSameAccount(disney[0]))
+    }
+
+    @Test
+    fun `una cuenta sin correo va sola`() {
+        val noEmail = profiles(2, email = "")
+
+        assertEquals(listOf(noEmail[1]), noEmail.profilesOfSameAccount(noEmail[1]))
+    }
+
+    // --- Correo y contraseña desde Editar cuenta ---
+
+    @Test
+    fun `si cambian correo y contrasena los demas perfiles reciben los dos`() {
+        val edited = created[0].copy(email = "nueva@correo.com", password = "otra")
+        val differentPassword = created[2].copy(password = "vieja", clientName = "Ana")
+
+        val synced = listOf(created[1], differentPassword).map { it.withLoginOf(created[0], edited) }
+
+        assertEquals(
+            listOf(
+                created[1].copy(email = "nueva@correo.com", password = "otra"),
+                differentPassword.copy(email = "nueva@correo.com", password = "otra")
+            ),
+            synced
+        )
+    }
+
+    @Test
+    fun `si solo cambia el correo cada perfil conserva su contrasena`() {
+        val differentPassword = created[1].copy(password = "distinta")
+
+        for (edited in listOf(created[0], created[0].copy(password = "")).map { it.copy(email = "nueva@correo.com") }) {
+            assertEquals(
+                differentPassword.copy(email = "nueva@correo.com"),
+                differentPassword.withLoginOf(created[0], edited)
+            )
+        }
+    }
+
+    @Test
+    fun `otra plataforma con su propia contrasena la conserva`() {
+        val edited = created[0].copy(email = "nueva@correo.com", password = "otra")
+        val (samePassword, ownPassword) = profiles(2, platform = "Disney+ Premium", firstId = 100L)
+            .let { it[0] to it[1].copy(password = "solo disney") }
+
+        assertEquals("otra", samePassword.withLoginOf(created[0], edited).password)
+        assertEquals("solo disney", ownPassword.withLoginOf(created[0], edited).password)
+        assertEquals("nueva@correo.com", ownPassword.withLoginOf(created[0], edited).email)
+    }
+
+    // --- A quién le toca el cambio y a quién hay que avisarle ---
+
+    private val disney = profiles(2, platform = "Disney+ Premium", firstId = 100L)
+
+    @Test
+    fun `con otro correo se ofrecen todas las que tenian el anterior`() {
+        val other = profiles(1, email = "otra@correo.com", firstId = 200L)
+        val edited = created[0].copy(email = "nueva@correo.com")
+
+        assertEquals(created.drop(1) + disney, (created + disney + other).sharingLoginOf(created[0], edited))
+    }
+
+    @Test
+    fun `con solo otra contrasena se ofrecen los perfiles de esa cuenta`() {
+        val edited = created[0].copy(password = "nueva")
+        val alreadyChanged = created[4].copy(password = "nueva")
+
+        assertEquals(created.subList(1, 4), (created.take(4) + alreadyChanged + disney).sharingLoginOf(created[0], edited))
+    }
+
+    @Test
+    fun `si no cambio el correo ni la contrasena no se ofrece nada`() {
+        listOf(
+            created[0],
+            created[0].copy(email = " CUENTA@correo.com "),
+            created[0].copy(password = ""),
+            created[0].copy(email = ""),
+            created[0].copy(profileName = "Otro", clientName = "Ana"),
+            // Con otra plataforma ya no es un perfil de esta cuenta: su contraseña no vale para las demás.
+            created[0].copy(platform = "Max", password = "nueva")
+        ).forEach { edited ->
+            assertEquals(edited.toString(), emptyList<Account>(), (created + disney).sharingLoginOf(created[0], edited))
+        }
+    }
+
+    @Test
+    fun `se avisa a los que tienen cliente y les cambio el correo o la contrasena`() {
+        val accounts = created.take(3).mapIndexed { i, account -> if (i < 2) account.copy(clientName = "Cliente $i") else account }
+
+        val newPassword = accounts.map { it.copy(password = "nueva") }
+        assertEquals(newPassword.take(2), accounts.withNewLoginIn(newPassword))
+        val newEmail = accounts.map { it.copy(email = "nueva@correo.com") }
+        assertEquals(newEmail.take(2), accounts.withNewLoginIn(newEmail))
+        // Se alquiló al mismo tiempo que cambió.
+        val rentedNow = accounts[2].copy(password = "nueva", clientName = "Ana")
+        assertEquals(listOf(rentedNow), accounts.withNewLoginIn(listOf(rentedNow)))
+    }
+
+    @Test
+    fun `sin datos nuevos para entrar no hay a quien avisar`() {
+        val rented = created[0].copy(clientName = "Ana")
+
+        listOf(
+            rented.renewedOn(daysFromToday(5)),
+            rented.copy(email = "Cuenta@Correo.com", pin = "1234"),
+            rented.copy(password = ""),
+            rented.copy(email = ""),
+            rented.copy(id = 999L, password = "nueva")
+        ).forEach { saved ->
+            assertEquals(saved.toString(), emptyList<Account>(), listOf(rented).withNewLoginIn(listOf(saved)))
+        }
+    }
+
+    // --- Perfiles que llegan de un respaldo ---
+
+    @Test
+    fun `el perfil que se suma a una cuenta con renovacion no trae otra`() {
+        val older = created[4].copy(id = 0L).renewedOn(daysFromToday(-40))
+
+        assertEquals(created[4].copy(id = 0L), older.joining(created.take(4)))
+        // En una cuenta que no la tiene, o en otra cuenta, se queda con la suya.
+        assertEquals(older, older.joining(created.drop(1)))
+        assertEquals(older, older.joining(profiles(1, platform = "Disney+").map { it.renewedOn(today) }))
     }
 
     // --- Que la cuenta no desaparezca de Renovaciones ---

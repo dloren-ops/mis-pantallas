@@ -5,7 +5,7 @@
     <string name="title_accounts">Mis Pantallas</string>
     <string name="add_account">Agregar cuenta</string>
     <string name="no_accounts">Todavía no tenés pantallas alquiladas.\nAsigná un cliente desde \"Nuevas\" para verlas acá.</string>
-    <string name="search_placeholder">Buscar por teléfono o correo</string>
+    <string name="search_placeholder">Buscar nombre, número o correo</string>
     <string name="clear_search">Limpiar búsqueda</string>
     <string name="no_search_results">No se encontraron resultados para tu búsqueda.</string>
 
@@ -17,7 +17,14 @@
     <string name="field_profile">Nombre de perfil</string>
     <string name="field_pin">PIN</string>
     <string name="field_platform">Plataforma</string>
-    <string name="field_client_phone">Cliente (nombre o WhatsApp con código de país)</string>
+    <string name="field_client_name">Nombre del cliente</string>
+    <string name="field_client_phone">WhatsApp del cliente</string>
+    <string name="field_client_phone_hint">Número con código de país, o @usuario</string>
+    <string name="client_phone_not_a_contact">No parece un número completo ni un @usuario: al enviar, vas a tener que elegir el contacto en WhatsApp.</string>
+    <plurals name="client_shared_hint">
+        <item quantity="one">Este cliente tiene %1$d pantalla más: el cambio se guarda también en ella.</item>
+        <item quantity="other">Este cliente tiene %1$d pantallas más: el cambio se guarda también en ellas.</item>
+    </plurals>
     <string name="field_duration_quick">Duración rápida</string>
     <string name="field_duration">Duración del alquiler (días)</string>
     <string name="field_start_date">Fecha de inicio</string>
@@ -31,11 +38,19 @@
     <string name="email_sync_yes">Actualizar seleccionadas</string>
     <string name="email_sync_no">No, dejar solo esta</string>
     <string name="email_sync_no_client">Sin cliente asignado</string>
+    <string name="login_sync_confirm_title">Correo y contraseña cambiados</string>
+    <string name="login_sync_confirm_message">Encontramos %1$d pantalla(s) más con el correo anterior. Elegí a cuáles ponerles también el correo %2$s y la contraseña nueva:</string>
+    <string name="password_sync_confirm_title">Contraseña cambiada</string>
+    <string name="password_sync_confirm_message">Esta cuenta tiene %1$d perfil(es) más. Elegí a cuáles ponerles también la contraseña nueva:</string>
+    <string name="login_sync_keeps_password">Solo se le cambia el correo: su contraseña es otra.</string>
 
-    <!-- Avisar por WhatsApp a los clientes afectados por un cambio de correo masivo -->
-    <string name="email_notify_title">Avisar a los clientes</string>
-    <string name="email_notify_message">El correo cambió para estas cuentas. Enviales el aviso por WhatsApp:</string>
-    <string name="email_notify_sent">Enviado</string>
+    <!-- Avisar por WhatsApp a los clientes de una cuenta que cambió de correo o de contraseña -->
+    <string name="notify_clients_title">Avisar a los clientes</string>
+    <string name="notify_clients_message">Cambiaron los datos para entrar. Mandale a cada uno los nuevos por WhatsApp:</string>
+    <string name="notify_clients_expired">A estos ya se les venció. Mandales los datos nuevos solo si van a renovar:</string>
+    <string name="notify_client_send">Enviar</string>
+    <string name="notify_client_sent">Enviado</string>
+    <string name="default_login_change_message">¡Hola! 👋 Cambiaron los datos de tu cuenta. Estos son los nuevos:</string>
 
     <!-- Sección proveedor (para diferenciar cuándo le pago al proveedor de cuándo le cobro al cliente) -->
     <string name="field_provider_section">Proveedor</string>
@@ -57,6 +72,7 @@
     <string name="provider_days_left">Proveedor: %1$d días restantes</string>
     <string name="provider_last_day">Proveedor: último día</string>
     <string name="provider_expired_today">Proveedor: vence hoy</string>
+    <string name="provider_expired_yesterday">Proveedor: venció ayer</string>
     <string name="provider_expired_ago">Proveedor: vencido hace %1$d días</string>
 
     <!-- WhatsApp -->
@@ -73,6 +89,24 @@
     <string name="renewal_reminder_platform_phrase">tu pantalla de %1$s</string>
     <string name="renewal_reminder_platform_phrase_generic">tu pantalla</string>
 
+    <!-- Renovar el alquiler de un cliente -->
+    <string name="renew">Renovar</string>
+    <string name="renew_title">Renovar %1$s</string>
+    <string name="renew_title_generic">Renovar pantalla</string>
+    <string name="renew_days">Días de la renovación</string>
+    <string name="renew_from_today">Contar desde hoy</string>
+    <string name="renew_from_expiry">Contar desde que venció (%1$s)</string>
+    <string name="renew_until">Queda hasta el %1$s</string>
+    <string name="renew_amount_recorded">Se anota un pago de %1$s</string>
+    <string name="renew_amount_empty">Sin monto no se anota ningún pago.</string>
+    <string name="renew_keep_price">Usar este precio de ahora en adelante</string>
+    <string name="renew_send_confirmation">Confirmarle por WhatsApp</string>
+    <string name="renew_payment_note">Renovación por %1$d días</string>
+    <string name="renewed_until">Renovada hasta el %1$s.</string>
+    <string name="rental_expires">Vence el %1$s</string>
+    <string name="rental_expired">Venció el %1$s</string>
+    <string name="default_renewal_confirmation_message">¡Hola! 👋 Te confirmo que {plataforma} quedó renovada hasta el {fecha}. ¡Muchas gracias!</string>
+
     <!-- Licencia de la app -->
     <string name="license_enter_code">Ingresá tu código de acceso</string>
     <string name="license_code_hint">Código</string>
@@ -80,6 +114,14 @@
     <string name="license_invalid_code">Código inválido. Verificá con el administrador.</string>
     <string name="license_code_in_use">Este código ya está activado en otro dispositivo.</string>
     <string name="license_readonly_banner">Licencia vencida. Modo solo lectura: contactá al administrador para renovar.</string>
+    <string name="license_title">Tu licencia</string>
+    <string name="license_expires_on">Vence el %1$s</string>
+    <string name="license_expired_on">Venció el %1$s. Contactá al administrador para renovarla.</string>
+    <string name="license_not_active">Todavía no está activada. Contactá al administrador.</string>
+    <string name="license_ends_today">Tu licencia vence hoy</string>
+    <string name="license_ends_tomorrow">Tu licencia vence mañana</string>
+    <string name="license_ends_in_days">Tu licencia vence en %1$d días</string>
+    <string name="license_ending_banner">%1$s (%2$s). Contactá al administrador para renovarla.</string>
     <string name="license_am_admin">¿Sos el administrador?</string>
     <string name="admin_login_email">Correo</string>
     <string name="admin_login_password">Contraseña</string>
@@ -96,6 +138,13 @@
     <string name="admin_no_clients">Todavía no activaste ningún cliente.</string>
     <string name="admin_client_expires">Vence: %1$s</string>
     <string name="admin_client_never_activated">Sin activar</string>
+    <string name="admin_extend_title">¿Sumar %1$s a %2$s?</string>
+    <string name="admin_extend_current">Ahora vence el %1$s.</string>
+    <string name="admin_extend_expired">Venció el %1$s: el tiempo cuenta desde hoy.</string>
+    <string name="admin_extend_not_active">Todavía no está activado: el tiempo cuenta desde hoy.</string>
+    <string name="admin_extend_result">Va a quedar hasta el %1$s.</string>
+    <string name="admin_extend_confirm">Sumar %1$s</string>
+    <string name="admin_extending">Guardando…</string>
     <string name="admin_client_device_bound">Vinculado a un dispositivo</string>
     <string name="admin_close_session">Cerrar sesión</string>
     <string name="admin_close_session_confirm">¿Cerrar la sesión de %1$s? Su app volverá a pedir el código y podrá usarlo en otro dispositivo.</string>
@@ -108,8 +157,40 @@
     <string name="export_data">Exportar datos</string>
     <string name="import_data">Importar datos</string>
     <string name="export_success">Datos exportados correctamente.</string>
+    <string name="export_error">No se pudo guardar el archivo. Probá en otro lugar.</string>
+    <string name="manual_backup_title">A mano</string>
     <string name="import_success">Datos importados correctamente.</string>
+    <plurals name="import_only_missing">
+        <item quantity="one">Se agregó %1$d pantalla. Las demás ya estaban y quedaron igual.</item>
+        <item quantity="other">Se agregaron %1$d pantallas. Las demás ya estaban y quedaron igual.</item>
+    </plurals>
+    <string name="import_nothing_missing">No se agregó ninguna pantalla: ya estaban todas y quedaron igual.</string>
     <string name="import_error">No se pudo leer el archivo. Verificá que sea un respaldo válido.</string>
+    <!-- Copia automática -->
+    <string name="auto_backup_title">Copia automática</string>
+    <string name="auto_backup_title_on">Copia automática activada</string>
+    <string name="auto_backup_what">La app guarda sola tus pantallas, clientes y pagos en un archivo tuyo, y lo actualiza cada vez que salís con cambios. Si perdés el teléfono, en el nuevo los recuperás con \"Importar datos\".</string>
+    <string name="auto_backup_where">Guardalo en Google Drive: al tocar Activar, abrí el menú ☰, elegí Drive, entrá a \"Mi unidad\" si aparece y tocá Guardar. Lleva las contraseñas, así que no lo compartas.</string>
+    <string name="auto_backup_start">Activar</string>
+    <string name="auto_backup_started">Listo: la copia automática quedó activada.</string>
+    <string name="auto_backup_start_error">No se pudo guardar ahí. Probá en otro lugar, por ejemplo Google Drive.</string>
+    <string name="auto_backup_last">Última copia: %1$s. Se actualiza sola al salir de la app, si hubo cambios.</string>
+    <string name="auto_backup_nothing_yet">Todavía no hay nada que copiar. La primera copia se hace cuando agregues algo.</string>
+    <string name="auto_backup_file">Archivo: %1$s</string>
+    <string name="auto_backup_file_drive">En Google Drive: %1$s</string>
+    <string name="auto_backup_on_phone">Está guardada en este mismo teléfono: si lo perdés, se pierde con él. Tocá \"Cambiar lugar\" y elegí Google Drive.</string>
+    <string name="auto_backup_failing">No se está guardando desde el %1$s. Con internet, tocá \"Guardar ahora\". Si sigue igual, tocá \"Cambiar lugar\" y elegí otra vez dónde.</string>
+    <string name="auto_backup_file_taken">En ese archivo ahora hay otra copia, que no es la de este teléfono, así que no se tocó. Tocá \"Cambiar lugar\" y guardá la tuya en un archivo nuevo.</string>
+    <string name="auto_backup_save_now">Guardar ahora</string>
+    <string name="auto_backup_saved">La copia está al día.</string>
+    <string name="auto_backup_save_error">No se pudo guardar la copia. Probá de nuevo o cambiá el lugar.</string>
+    <string name="auto_backup_change">Cambiar lugar</string>
+    <string name="auto_backup_stop">Desactivar</string>
+    <string name="auto_backup_found_title">Ese archivo ya tiene una copia</string>
+    <string name="auto_backup_found_message">Tiene datos que no están en este teléfono. Si seguís, primero se agregan acá y después la copia se actualiza sola.</string>
+    <string name="auto_backup_found_message_readonly">Tiene datos que no están en este teléfono y se perderían. Guardá la tuya en un archivo nuevo.</string>
+    <string name="auto_backup_found_recover">Recuperar y activar</string>
+    <string name="auto_backup_found_choose_other">Elegir otro</string>
     <string name="send_backup_email">Enviar respaldo por correo</string>
     <string name="backup_email_subject">Respaldo de Mis Pantallas — %1$s</string>
     <string name="backup_email_error">No se pudo preparar el respaldo para enviar.</string>
@@ -136,9 +217,15 @@
     <string name="field_whatsapp_header">Encabezado</string>
     <string name="settings_whatsapp_footer_hint">Mensaje final: se agrega al final, después de los datos de la cuenta. Dejalo vacío para no agregar nada.</string>
     <string name="field_whatsapp_footer">Mensaje final</string>
+    <string name="settings_login_change_section">Aviso de datos nuevos</string>
+    <string name="settings_login_change_hint">Encabezado del mensaje que se envía cuando cambia el correo o la contraseña de una cuenta. Después van los datos nuevos y tu mensaje final. Dejalo vacío para usar el mensaje predeterminado.</string>
+    <string name="field_login_change_message">Aviso de datos nuevos</string>
     <string name="settings_renewal_reminder_section">Mensaje de renovación</string>
     <string name="settings_renewal_reminder_hint">Mensaje que se envía al preguntarle a un cliente si desea renovar. Usá {plataforma} y {fecha} para incluir la plataforma y la fecha de vencimiento. Dejalo vacío para usar el mensaje predeterminado.</string>
     <string name="field_renewal_reminder_message">Mensaje de renovación</string>
+    <string name="settings_renewal_confirmation_section">Confirmación de renovación</string>
+    <string name="settings_renewal_confirmation_hint">Mensaje que se envía después de renovarle una pantalla a un cliente. Usá {plataforma} y {fecha} para incluir la plataforma y la fecha nueva de vencimiento. Dejalo vacío para usar el mensaje predeterminado.</string>
+    <string name="field_renewal_confirmation_message">Confirmación de renovación</string>
     <string name="settings_reminder_section">Recordatorio de vencimiento</string>
     <string name="settings_reminder_hint">Con cuántos días de anticipación te avisamos que una pantalla está por vencer.</string>
     <string name="field_reminder_days">Días de anticipación</string>
@@ -161,22 +248,28 @@
     <string name="renewal_others_yes">Sí, para toda la cuenta</string>
     <string name="renewal_others_no">No, dejarlos como están</string>
     <string name="renewal_delete_confirm_title">Eliminar cuenta del proveedor</string>
-    <string name="renewal_delete_confirm_message">Esto elimina esta cuenta y todas las pantallas de "Mis Pantallas" que usen el mismo correo. No se puede deshacer. ¿Continuar?</string>
+    <string name="renewal_delete_confirm_message">Esto elimina esta cuenta y todos sus perfiles de \"Mis Pantallas\". Si usás el mismo correo en otra plataforma, esa no se toca. No se puede deshacer. ¿Continuar?</string>
     <string name="renewal_pause_action">Pasar a cuentas en pausa</string>
     <string name="renewal_pause_confirm_title">Pasar a cuentas en pausa</string>
-    <string name="renewal_pause_confirm_message">Esto guarda el correo y la contraseña en "Cuentas en pausa" y elimina esta cuenta (y las pantallas con el mismo correo) de "Mis Pantallas". Ya no aparecerá en Renovaciones. ¿Continuar?</string>
+    <string name="renewal_pause_confirm_message">Esto guarda el correo y la contraseña en \"Cuentas en pausa\" y elimina esta cuenta y todos sus perfiles de \"Mis Pantallas\". Ya no aparecerá en Renovaciones. Si usás el mismo correo en otra plataforma, esa no se toca. ¿Continuar?</string>
 
     <!-- Recordatorios (notificaciones) -->
     <string name="notification_channel_renewals">Vencimientos y renovaciones</string>
     <string name="notification_renewals_title">Pantallas por vencer</string>
+    <string name="notification_providers_title">Renovar con el proveedor</string>
     <string name="notification_single_body">%1$s (%2$s) necesita renovación</string>
     <string name="notification_multiple_body">%1$d pantallas están por vencer o ya vencieron</string>
+    <string name="notification_providers_multiple_body">%1$d cuentas están por vencer o ya vencieron</string>
+    <string name="notification_backup_title">La copia automática no se está guardando</string>
+    <string name="notification_backup_body">Tocá para ver cómo arreglarlo.</string>
+    <string name="notification_license_body">Contactá al administrador para renovarla.</string>
     <string name="notification_generic_platform">Cuenta</string>
 
     <!-- Clientes -->
     <string name="clients_title">Clientes</string>
     <string name="no_clients">Todavía no tenés clientes con pantallas alquiladas.</string>
     <string name="screens_count">%1$d pantalla(s)</string>
+    <string name="edit_client">Editar cliente</string>
 
     <!-- Ingresos -->
     <string name="income_title">Ingresos</string>
@@ -188,7 +281,7 @@
     <!-- Cambiar entre Nueva y Alquilada -->
     <string name="mark_as_rented">Marcar como alquilada</string>
     <string name="mark_as_new">Marcar como nueva</string>
-    <string name="mark_as_new_confirm">¿Quitar el WhatsApp del cliente y mover esta pantalla a \"Nuevas\"?</string>
+    <string name="mark_as_new_confirm">¿Quitar el cliente y mover esta pantalla a \"Nuevas\"?</string>
 
     <!-- Correos guardados -->
     <string name="saved_credentials_title">Correos guardados</string>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Person
@@ -48,11 +49,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
+import com.dloren.mispantallas.data.Client
+import com.dloren.mispantallas.data.ClientScreens
+import com.dloren.mispantallas.data.byClient
+import com.dloren.mispantallas.data.matchesSearch
 import com.dloren.mispantallas.util.WhatsAppHelper
 
 /**
- * Agrupa las pantallas alquiladas por número de WhatsApp del cliente, para ver de
- * un vistazo cuántas pantallas tiene cada uno y renovarlas/enviarlas juntas.
+ * Agrupa las pantallas alquiladas por cliente, para ver de un vistazo cuántas tiene cada
+ * uno, renovarlas y enviarlas, y corregir su nombre o su WhatsApp en todas a la vez.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,19 +73,12 @@ fun ClientsScreen(
     val whatsappFooter by settingsViewModel.whatsappFooter.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
+    var accountToRenew by remember { mutableStateOf<Account?>(null) }
 
     val groups = remember(accounts, searchQuery) {
-        val query = searchQuery.trim()
-        accounts
-            .filter { it.clientPhone.isNotBlank() }
-            .filter { account ->
-                query.isEmpty() ||
-                    account.clientPhone.contains(query, ignoreCase = true) ||
-                    account.email.contains(query, ignoreCase = true)
-            }
-            .groupBy { it.clientPhone }
-            .toList()
-            .sortedBy { (_, clientAccounts) -> clientAccounts.minOf { it.remainingDays() } }
+        accounts.byClient()
+            .filter { group -> group.accounts.any { it.matchesSearch(searchQuery) } }
+            .sortedBy { group -> group.accounts.minOf { it.remainingDays() } }
     }
 
     Scaffold(
@@ -127,17 +125,18 @@ fun ClientsScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(groups, key = { it.first }) { (phone, clientAccounts) ->
+                    items(groups, key = { it.key }) { group ->
                         ClientGroupCard(
-                            phone = phone,
-                            accounts = clientAccounts,
-                            isExpanded = expanded[phone] ?: false,
-                            onToggle = { expanded[phone] = !(expanded[phone] ?: false) },
+                            group = group,
+                            isExpanded = expanded[group.key] ?: false,
+                            onToggle = { expanded[group.key] = !(expanded[group.key] ?: false) },
                             onAccountClick = onAccountClick,
                             onSend = { account -> WhatsAppHelper.sendToWhatsApp(context, account, whatsappMessage, whatsappFooter) },
-                            onDeleteClient = if (isReadOnly) null else {
-                                { viewModel.deleteAll(clientAccounts) }
+                            onRenew = { accountToRenew = it },
+                            onEditClient = { client ->
+                                viewModel.saveAll(group.accounts.map { it.withClient(client) })
                             },
+                            onDeleteClient = { viewModel.deleteAll(group.accounts) },
                             isReadOnly = isReadOnly
                         )
                     }
@@ -145,19 +144,31 @@ fun ClientsScreen(
             }
         }
     }
+
+    accountToRenew?.let { account ->
+        RenewRentalDialog(
+            account = account,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = { accountToRenew = null }
+        )
+    }
 }
 
 @Composable
 private fun ClientGroupCard(
-    phone: String,
-    accounts: List<Account>,
+    group: ClientScreens,
     isExpanded: Boolean,
     onToggle: () -> Unit,
     onAccountClick: (Long) -> Unit,
     onSend: (Account) -> Unit,
-    onDeleteClient: (() -> Unit)? = null,
+    onRenew: (Account) -> Unit,
+    onEditClient: (Client) -> Unit,
+    onDeleteClient: () -> Unit,
     isReadOnly: Boolean
 ) {
+    val (_, client, accounts) = group
+    var showEdit by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Card(
@@ -176,17 +187,23 @@ private fun ClientGroupCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = phone,
+                        text = client.label,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
+                    if (client.name.isNotBlank() && client.phone.isNotBlank()) {
+                        Text(text = client.phone, style = MaterialTheme.typography.bodyMedium)
+                    }
                     Text(
                         text = stringResource(R.string.screens_count, accounts.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (onDeleteClient != null) {
+                if (!isReadOnly) {
+                    IconButton(onClick = { showEdit = true }) {
+                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_client))
+                    }
                     IconButton(onClick = { showDeleteConfirm = true }) {
                         Icon(
                             Icons.Filled.Delete,
@@ -212,12 +229,27 @@ private fun ClientGroupCard(
                             account = account,
                             onClick = { onAccountClick(account.id) },
                             onSend = { onSend(account) },
-                            isReadOnly = isReadOnly
+                            onRenew = { onRenew(account) },
+                            isReadOnly = isReadOnly,
+                            showClient = false
                         )
                     }
                 }
             }
         }
+    }
+
+    if (showEdit) {
+        ClientDialog(
+            title = stringResource(R.string.edit_client),
+            confirmLabel = stringResource(R.string.save),
+            initial = client,
+            onDismiss = { showEdit = false },
+            onConfirm = {
+                onEditClient(it)
+                showEdit = false
+            }
+        )
     }
 
     if (showDeleteConfirm) {
@@ -227,7 +259,7 @@ private fun ClientGroupCard(
             text = { Text(stringResource(R.string.delete_client_confirm, accounts.size)) },
             confirmButton = {
                 TextButton(onClick = {
-                    onDeleteClient?.invoke()
+                    onDeleteClient()
                     showDeleteConfirm = false
                 }) { Text(stringResource(R.string.delete)) }
             },

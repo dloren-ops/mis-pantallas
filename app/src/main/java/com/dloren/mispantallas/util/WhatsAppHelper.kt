@@ -75,6 +75,11 @@ object WhatsAppHelper {
         customMessage: String = ""
     ): String {
         val template = customMessage.ifBlank { context.getString(R.string.default_renewal_reminder_message) }
+        return fillTemplate(context, template, account)
+    }
+
+    /** Cambia los tokens {plataforma} y {fecha} de [template] por los de [account]. */
+    private fun fillTemplate(context: Context, template: String, account: Account): String {
         val platformPhrase = if (account.platform.isNotBlank()) {
             context.getString(R.string.renewal_reminder_platform_phrase, account.platform)
         } else {
@@ -93,6 +98,19 @@ object WhatsAppHelper {
         customMessage: String = ""
     ) {
         sendText(context, account.clientPhone, buildRenewalReminderMessage(context, account, customMessage))
+    }
+
+    /**
+     * Abre WhatsApp para confirmarle al cliente de [account] hasta cuándo quedó renovada.
+     * [customMessage] es la plantilla de Ajustes, con los mismos tokens que la de recordatorio.
+     */
+    fun sendRenewalConfirmation(
+        context: Context,
+        account: Account,
+        customMessage: String = ""
+    ) {
+        val template = customMessage.ifBlank { context.getString(R.string.default_renewal_confirmation_message) }
+        sendText(context, account.clientPhone, fillTemplate(context, template, account))
     }
 
     /**
@@ -185,6 +203,10 @@ object WhatsAppHelper {
         if (significant.isEmpty() || !significant.all { it in '0'..'9' }) return ""
         return if (significant.length >= MIN_PHONE_DIGITS) significant else ""
     }
+
+    /** true si con [raw] se puede abrir el chat directo: es un número o un @usuario. */
+    internal fun isContact(raw: String): Boolean =
+        extractPhoneDigits(raw).isNotEmpty() || extractUsername(raw).isNotEmpty()
 
     /** Formato de un nombre de usuario de WhatsApp: letras, números, "." y "_". */
     private val WHATSAPP_USERNAME = Regex("[A-Za-z0-9._]{3,35}")

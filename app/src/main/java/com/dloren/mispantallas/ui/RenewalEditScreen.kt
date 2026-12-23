@@ -46,6 +46,7 @@ import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
 import com.dloren.mispantallas.data.applyRenewalEdit
 import com.dloren.mispantallas.data.profilesOfSameAccount
+import com.dloren.mispantallas.data.withNewLoginIn
 import com.dloren.mispantallas.data.withOtherRenewal
 import com.dloren.mispantallas.util.DateUtils
 import java.text.SimpleDateFormat
@@ -65,6 +66,7 @@ import java.util.Locale
 fun RenewalEditScreen(
     accountId: Long,
     viewModel: AccountViewModel,
+    settingsViewModel: SettingsViewModel,
     pausedAccountsViewModel: PausedAccountsViewModel,
     onDone: () -> Unit,
     onBack: () -> Unit,
@@ -84,6 +86,8 @@ fun RenewalEditScreen(
     var showPauseConfirm by remember { mutableStateOf(false) }
     // Perfiles de la cuenta con otra fecha de renovación: se pregunta antes de cambiarlos.
     var otherRenewals by remember { mutableStateOf<List<Account>>(emptyList()) }
+    // Pantallas que cambiaron de correo o contraseña, para avisarles a sus clientes.
+    var idsToNotify by rememberSaveable { mutableStateOf(emptySet<Long>()) }
 
     LaunchedEffect(accountId) {
         // Siempre: al girar el teléfono los campos se conservan, pero esto no.
@@ -113,16 +117,12 @@ fun RenewalEditScreen(
     )
 
     fun saveAccount(acc: Account, includeOthers: Boolean) {
-        viewModel.saveAll(allAccounts.applyRenewalEdit(acc, buildUpdated(acc), includeOthers)) { onDone() }
-    }
-
-    /** La misma cuenta con el proveedor suele tener varios perfiles (una fila por perfil). */
-    fun sameEmailAccounts(acc: Account): List<Account> =
-        if (acc.email.isBlank()) {
-            listOf(acc)
-        } else {
-            allAccounts.filter { it.email.equals(acc.email, ignoreCase = true) }
+        val saved = allAccounts.applyRenewalEdit(acc, buildUpdated(acc), includeOthers)
+        val toNotify = allAccounts.withNewLoginIn(saved)
+        viewModel.saveAll(saved) {
+            if (toNotify.isEmpty()) onDone() else idsToNotify = toNotify.mapTo(HashSet()) { it.id }
         }
+    }
 
     Scaffold(
         topBar = {
@@ -293,6 +293,19 @@ fun RenewalEditScreen(
         )
     }
 
+    val accountsToNotify = allAccounts.filter { it.id in idsToNotify }
+    if (accountsToNotify.isNotEmpty()) {
+        NotifyClientsDialog(
+            accounts = accountsToNotify,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = {
+                idsToNotify = emptySet()
+                onDone()
+            }
+        )
+    }
+
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
@@ -300,7 +313,7 @@ fun RenewalEditScreen(
             text = { Text(stringResource(R.string.renewal_delete_confirm_message)) },
             confirmButton = {
                 TextButton(onClick = {
-                    original?.let { acc -> viewModel.deleteAll(sameEmailAccounts(acc)) }
+                    original?.let { acc -> viewModel.deleteAll(allAccounts.profilesOfSameAccount(acc)) }
                     showDeleteConfirm = false
                     onDone()
                 }) { Text(stringResource(R.string.delete)) }
@@ -320,7 +333,7 @@ fun RenewalEditScreen(
                 TextButton(onClick = {
                     original?.let { acc ->
                         pausedAccountsViewModel.save(acc.email.trim(), acc.password.trim(), acc.platform.trim())
-                        viewModel.deleteAll(sameEmailAccounts(acc))
+                        viewModel.deleteAll(allAccounts.profilesOfSameAccount(acc))
                     }
                     showPauseConfirm = false
                     onDone()

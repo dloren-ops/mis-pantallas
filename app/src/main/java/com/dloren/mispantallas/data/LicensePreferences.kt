@@ -1,6 +1,7 @@
 package com.dloren.mispantallas.data
 
 import android.content.Context
+import android.provider.Settings
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -17,6 +18,11 @@ class LicensePreferences(private val context: Context) {
     private object Keys {
         val CODE = stringPreferencesKey("code")
         val EXPIRES_AT = longPreferencesKey("expires_at")
+    }
+
+    /** Identifica este teléfono: el código queda atado a él cuando se activa. */
+    val deviceId: String by lazy {
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
     }
 
     val cachedCode: Flow<String?> = context.licenseDataStore.data.map { it[Keys.CODE] }

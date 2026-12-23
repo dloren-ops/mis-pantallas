@@ -6,15 +6,24 @@ plataformas de streaming en alquiler (Netflix, Disney+, etc.).
 ## Funcionalidades
 
 - **Guardar datos de cuenta**: correo, contraseña, nombre de perfil, PIN,
-  plataforma y duración del alquiler.
+  plataforma, nombre y WhatsApp del cliente, y duración del alquiler.
 - **Cuenta regresiva**: cada cuenta muestra los días restantes hasta el
   vencimiento, con colores (verde / naranja / rojo) según cuánto falte.
+- **Renovar**: suma los días al alquiler, anota el pago y le confirma al cliente
+  por WhatsApp hasta cuándo quedó.
 - **Enviar por WhatsApp**: comparte los datos al cliente con un mensaje
   predeterminado. Si se carga el número del cliente abre el chat directo
   (`wa.me`), si no, abre el selector de WhatsApp.
+- **Avisar los datos nuevos**: al cambiar la contraseña de una cuenta, ofrece
+  mandársela por WhatsApp a cada cliente que la usa.
 - **Recibir por compartir**: desde WhatsApp (u otra app) podés usar "Compartir"
   hacia *Mis Pantallas* y la app intenta detectar los datos automáticamente y
   prellenar el formulario para guardarlos.
+- **Avisos diarios**: lo que está por vencer con los clientes y con el proveedor,
+  la licencia del revendedor y la copia automática si no se puede guardar.
+- **Copia de seguridad**: en un archivo que elige el usuario (Google Drive, el
+  teléfono…). La automática se actualiza al salir de la app y se revisa una vez al
+  día; también se puede exportar, enviar por correo e importar a mano.
 
 ## Arquitectura
 

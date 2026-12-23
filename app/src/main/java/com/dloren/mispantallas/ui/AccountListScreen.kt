@@ -75,6 +75,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
+import com.dloren.mispantallas.data.Client
+import com.dloren.mispantallas.data.byClient
+import com.dloren.mispantallas.data.matchesSearch
 import com.dloren.mispantallas.data.withProviderRenewal
 import com.dloren.mispantallas.util.DAY_PRESETS
 import com.dloren.mispantallas.util.WhatsAppHelper
@@ -90,6 +93,7 @@ fun AccountListScreen(
     onAccountClick: (Long) -> Unit,
     isReadOnly: Boolean = false,
     isAdmin: Boolean = false,
+    licenseExpiresAtMillis: Long? = null,
     onOpenAdmin: () -> Unit = {},
     onOpenNewProfiles: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -99,26 +103,14 @@ fun AccountListScreen(
     onOpenSavedCredentials: () -> Unit = {}
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
-    val pendingNewProfiles = remember(accounts) { accounts.count { it.clientPhone.isBlank() } }
-    val rentedAccounts = remember(accounts) { accounts.filter { it.clientPhone.isNotBlank() } }
+    val pendingNewProfiles = remember(accounts) { accounts.count { !it.isRented } }
+    val rentedAccounts = remember(accounts) { accounts.filter { it.isRented } }
+    val knownClients = remember(accounts) { accounts.byClient().map { it.client } }
     var searchQuery by remember { mutableStateOf("") }
     var selectedPlatform by remember { mutableStateOf<String?>(null) }
     val filteredAccounts = remember(rentedAccounts, searchQuery, selectedPlatform) {
-        val query = searchQuery.trim()
-        val byPlatform = if (selectedPlatform == null) {
-            rentedAccounts
-        } else {
-            rentedAccounts.filter { it.platform == selectedPlatform }
-        }
-        if (query.isEmpty()) {
-            byPlatform
-        } else {
-            val digitsQuery = query.filter { it.isDigit() }
-            byPlatform.filter { account ->
-                account.email.contains(query, ignoreCase = true) ||
-                    account.clientPhone.contains(query, ignoreCase = true) ||
-                    (digitsQuery.isNotEmpty() && account.clientPhone.filter { it.isDigit() }.contains(digitsQuery))
-            }
+        rentedAccounts.filter {
+            (selectedPlatform == null || it.platform == selectedPlatform) && it.matchesSearch(searchQuery)
         }
     }
     val defaultNames by settingsViewModel.defaultNames.collectAsStateWithLifecycle()
@@ -129,6 +121,7 @@ fun AccountListScreen(
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
     var showCreateProfilesDialog by remember { mutableStateOf(false) }
+    var accountToRenew by remember { mutableStateOf<Account?>(null) }
 
     Scaffold(
         topBar = {
@@ -224,6 +217,8 @@ fun AccountListScreen(
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
             if (isReadOnly) {
                 ReadOnlyBanner()
+            } else if (licenseExpiresAtMillis != null) {
+                LicenseEndingBanner(licenseExpiresAtMillis)
             }
             OutlinedTextField(
                 value = searchQuery,
@@ -255,18 +250,18 @@ fun AccountListScreen(
                 isReadOnly = isReadOnly,
                 onAccountClick = onAccountClick,
                 onSend = { account -> WhatsAppHelper.sendToWhatsApp(context, account, whatsappMessage, whatsappFooter) },
-                onAssignPhoneAndSend = { account, phone ->
-                    val updated = account.copy(clientPhone = phone, startDateMillis = DateUtils.nowStartOfDayMillis())
+                onAssignClientAndSend = { account, client ->
+                    val updated = account.rentedTo(client)
                     viewModel.save(updated) { WhatsAppHelper.sendToWhatsApp(context, updated, whatsappMessage, whatsappFooter) }
                 },
                 onSendRenewalReminder = { account ->
                     WhatsAppHelper.sendRenewalReminder(context, account, renewalReminderMessage)
                 },
+                onRenew = { accountToRenew = it },
                 allowStatusToggle = true,
-                onMarkAsRented = { account, phone ->
-                    viewModel.save(account.copy(clientPhone = phone, startDateMillis = DateUtils.nowStartOfDayMillis()))
-                },
-                onMarkAsNew = { account -> viewModel.save(account.copy(clientPhone = "")) },
+                onMarkAsRented = { account, client -> viewModel.save(account.rentedTo(client)) },
+                onMarkAsNew = { account -> viewModel.save(account.withClient(Client())) },
+                knownClients = knownClients,
                 onDeleteSelected = if (isReadOnly) null else { toDelete -> viewModel.deleteAll(toDelete) },
                 emptyMessage = if (searchQuery.isBlank()) {
                     stringResource(R.string.no_accounts)
@@ -275,6 +270,15 @@ fun AccountListScreen(
                 }
             )
         }
+    }
+
+    accountToRenew?.let { account ->
+        RenewRentalDialog(
+            account = account,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = { accountToRenew = null }
+        )
     }
 
     if (showCreateProfilesDialog) {
@@ -343,8 +347,8 @@ internal fun PlatformFilterRow(
 
 /**
  * Lista de cuentas reutilizada por [AccountListScreen] y [NewProfilesScreen]. Si una
- * cuenta todavía no tiene WhatsApp del cliente cargado, enviar pide el número antes de
- * abrir el chat (y lo guarda en la cuenta).
+ * cuenta todavía no tiene cliente, enviar lo pide antes de abrir el chat (y lo guarda en
+ * la cuenta).
  */
 @Composable
 internal fun AccountsColumn(
@@ -352,23 +356,26 @@ internal fun AccountsColumn(
     isReadOnly: Boolean,
     onAccountClick: (Long) -> Unit,
     onSend: (Account) -> Unit,
-    onAssignPhoneAndSend: (Account, String) -> Unit,
+    onAssignClientAndSend: (Account, Client) -> Unit,
     emptyMessage: String,
     allowStatusToggle: Boolean = false,
-    onMarkAsRented: (Account, String) -> Unit = { _, _ -> },
+    onMarkAsRented: (Account, Client) -> Unit = { _, _ -> },
     onMarkAsNew: (Account) -> Unit = {},
     onDeleteSelected: ((List<Account>) -> Unit)? = null,
-    onSendSelected: ((List<Account>, String) -> Unit)? = null,
+    onSendSelected: ((List<Account>, Client) -> Unit)? = null,
     /** Todas las cuentas que se pueden seleccionar, aunque el filtro actual oculte algunas. */
     selectableAccounts: List<Account> = accounts,
-    onSendRenewalReminder: ((Account) -> Unit)? = null
+    onSendRenewalReminder: ((Account) -> Unit)? = null,
+    onRenew: ((Account) -> Unit)? = null,
+    /** Los que ya tienen alguna pantalla, para elegirlos al asignar otra. */
+    knownClients: List<Client> = emptyList()
 ) {
-    var pendingPhoneFor by remember { mutableStateOf<Account?>(null) }
+    var pendingClientFor by remember { mutableStateOf<Account?>(null) }
     var pendingRentedFor by remember { mutableStateOf<Account?>(null) }
     var pendingNewFor by remember { mutableStateOf<Account?>(null) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showDeleteSelectedConfirm by remember { mutableStateOf(false) }
-    var showSendSelectedPhone by remember { mutableStateOf(false) }
+    var showSendSelectedClient by remember { mutableStateOf(false) }
     val selectionEnabled = onDeleteSelected != null || onSendSelected != null
     val selectionActive = selectionEnabled && selectedIds.isNotEmpty()
 
@@ -394,12 +401,12 @@ internal fun AccountsColumn(
                 {
                     // Respeta el orden en que se ven en la lista.
                     val toSend = selectableAccounts.filter { selectedIds.contains(it.id) }
-                    val phones = toSend.map { it.clientPhone }.distinct()
-                    if (phones.size == 1 && phones.first().isNotBlank()) {
-                        onSendSelected(toSend, phones.first())
+                    val client = toSend.map { it.client }.distinct().singleOrNull()
+                    if (client != null && !client.isBlank) {
+                        onSendSelected(toSend, client)
                         selectedIds = emptySet()
                     } else {
-                        showSendSelectedPhone = true
+                        showSendSelectedClient = true
                     }
                 }
             } else {
@@ -445,24 +452,29 @@ internal fun AccountsColumn(
                     isSelected = selectedIds.contains(account.id),
                     selectionModeActive = selectionActive,
                     onSend = {
-                        if (account.clientPhone.isBlank()) {
-                            pendingPhoneFor = account
-                        } else {
+                        if (account.isRented) {
                             onSend(account)
+                        } else {
+                            pendingClientFor = account
                         }
                     },
-                    onSendRenewalReminder = if (onSendRenewalReminder != null && account.clientPhone.isNotBlank()) {
+                    onSendRenewalReminder = if (onSendRenewalReminder != null && account.isRented) {
                         { onSendRenewalReminder(account) }
+                    } else {
+                        null
+                    },
+                    onRenew = if (onRenew != null && account.isRented) {
+                        { onRenew(account) }
                     } else {
                         null
                     },
                     isReadOnly = isReadOnly,
                     onToggleRented = if (allowStatusToggle && !isReadOnly && !selectionActive) {
                         {
-                            if (account.clientPhone.isBlank()) {
-                                pendingRentedFor = account
-                            } else {
+                            if (account.isRented) {
                                 pendingNewFor = account
+                            } else {
+                                pendingRentedFor = account
                             }
                         }
                     } else {
@@ -492,39 +504,42 @@ internal fun AccountsColumn(
         )
     }
 
-    if (showSendSelectedPhone) {
-        PhoneNumberDialog(
+    if (showSendSelectedClient) {
+        ClientDialog(
             title = stringResource(R.string.send_selected_title, selectedIds.size),
             confirmLabel = stringResource(R.string.send_whatsapp),
-            onDismiss = { showSendSelectedPhone = false },
-            onConfirm = { phone ->
+            knownClients = knownClients,
+            onDismiss = { showSendSelectedClient = false },
+            onConfirm = { client ->
                 val toSend = selectableAccounts.filter { selectedIds.contains(it.id) }
-                onSendSelected?.invoke(toSend, phone)
+                onSendSelected?.invoke(toSend, client)
                 selectedIds = emptySet()
-                showSendSelectedPhone = false
+                showSendSelectedClient = false
             }
         )
     }
 
-    pendingPhoneFor?.let { account ->
-        PhoneNumberDialog(
+    pendingClientFor?.let { account ->
+        ClientDialog(
             title = stringResource(R.string.send_whatsapp),
             confirmLabel = stringResource(R.string.send_whatsapp),
-            onDismiss = { pendingPhoneFor = null },
-            onConfirm = { phone ->
-                onAssignPhoneAndSend(account, phone)
-                pendingPhoneFor = null
+            knownClients = knownClients,
+            onDismiss = { pendingClientFor = null },
+            onConfirm = { client ->
+                onAssignClientAndSend(account, client)
+                pendingClientFor = null
             }
         )
     }
 
     pendingRentedFor?.let { account ->
-        PhoneNumberDialog(
+        ClientDialog(
             title = stringResource(R.string.mark_as_rented),
             confirmLabel = stringResource(R.string.mark_as_rented),
+            knownClients = knownClients,
             onDismiss = { pendingRentedFor = null },
-            onConfirm = { phone ->
-                onMarkAsRented(account, phone)
+            onConfirm = { client ->
+                onMarkAsRented(account, client)
                 pendingRentedFor = null
             }
         )
@@ -548,38 +563,6 @@ internal fun AccountsColumn(
     }
 }
 
-@Composable
-private fun PhoneNumberDialog(
-    title: String,
-    confirmLabel: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var phone by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = phone,
-                onValueChange = { phone = it },
-                label = { Text(stringResource(R.string.field_client_phone)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(phone.trim()) },
-                enabled = phone.isNotBlank()
-            ) { Text(confirmLabel) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-        }
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun AccountCard(
@@ -591,8 +574,11 @@ internal fun AccountCard(
     onLongClick: (() -> Unit)? = null,
     isSelected: Boolean = false,
     selectionModeActive: Boolean = false,
-    onSendRenewalReminder: (() -> Unit)? = null
+    onSendRenewalReminder: (() -> Unit)? = null,
+    onRenew: (() -> Unit)? = null,
+    showClient: Boolean = true
 ) {
+    val showRenew = onRenew != null && !isReadOnly && !selectionModeActive
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -604,24 +590,59 @@ internal fun AccountCard(
         },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (selectionModeActive) {
-                Checkbox(checked = isSelected, onCheckedChange = { onClick() })
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-            PlatformAvatar(account.platform)
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+        // Los botones van al lado del título y no de los datos, para que el nombre del cliente y el
+        // correo tengan todo el ancho.
+        Column(modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = if (showRenew) 4.dp else 16.dp)) {
+            Row(
+                modifier = Modifier.heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selectionModeActive) {
+                    Checkbox(checked = isSelected, onCheckedChange = { onClick() })
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                PlatformAvatar(account.platform)
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = account.platform.ifBlank { account.email.ifBlank { "Cuenta" } },
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
                 )
+                if (onToggleRented != null) {
+                    IconButton(onClick = onToggleRented) {
+                        Icon(
+                            Icons.Filled.SwapHoriz,
+                            contentDescription = stringResource(
+                                if (account.isRented) R.string.mark_as_new else R.string.mark_as_rented
+                            ),
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+                if (!isReadOnly && !selectionModeActive && onSendRenewalReminder != null) {
+                    IconButton(onClick = onSendRenewalReminder) {
+                        Icon(
+                            Icons.Filled.NotificationsActive,
+                            contentDescription = stringResource(R.string.send_renewal_reminder),
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+                if (!isReadOnly && !selectionModeActive) {
+                    IconButton(onClick = onSend) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = stringResource(R.string.send_whatsapp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+            Column(modifier = Modifier.padding(start = 52.dp)) {
+                if (showClient && account.isRented) {
+                    ClientLabel(account.client)
+                }
                 if (account.profileName.isNotBlank()) {
                     Text(
                         text = "Perfil: ${account.profileName}",
@@ -635,35 +656,13 @@ internal fun AccountCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                CountdownLabel(account.remainingDays(rememberToday()))
-            }
-            if (onToggleRented != null) {
-                IconButton(onClick = onToggleRented) {
-                    Icon(
-                        Icons.Filled.SwapHoriz,
-                        contentDescription = stringResource(
-                            if (account.clientPhone.isBlank()) R.string.mark_as_rented else R.string.mark_as_new
-                        ),
-                        tint = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-            if (!isReadOnly && !selectionModeActive && onSendRenewalReminder != null) {
-                IconButton(onClick = onSendRenewalReminder) {
-                    Icon(
-                        Icons.Filled.NotificationsActive,
-                        contentDescription = stringResource(R.string.send_renewal_reminder),
-                        tint = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-            if (!isReadOnly && !selectionModeActive) {
-                IconButton(onClick = onSend) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Send,
-                        contentDescription = stringResource(R.string.send_whatsapp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CountdownLabel(account.remainingDays(rememberToday()))
+                    }
+                    if (onRenew != null && showRenew) {
+                        TextButton(onClick = onRenew) { Text(stringResource(R.string.renew)) }
+                    }
                 }
             }
         }
@@ -864,6 +863,9 @@ internal fun rememberToday(): Long {
 @Composable
 internal fun CountdownLabel(remaining: Long, isProviderCountdown: Boolean = false) {
     val (text, color) = when {
+        remaining == -1L -> stringResource(
+            if (isProviderCountdown) R.string.provider_expired_yesterday else R.string.expired_yesterday
+        ) to Color(0xFFB3261E)
         remaining < 0L -> stringResource(
             if (isProviderCountdown) R.string.provider_expired_ago else R.string.expired_ago,
             -remaining

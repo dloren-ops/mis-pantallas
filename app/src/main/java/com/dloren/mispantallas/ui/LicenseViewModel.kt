@@ -1,7 +1,6 @@
 package com.dloren.mispantallas.ui
 
 import android.app.Application
-import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,6 +11,7 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -38,15 +38,16 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
     private val _codeInUse = MutableStateFlow(false)
     val codeInUse: StateFlow<Boolean> = _codeInUse.asStateFlow()
 
-    private val deviceId: String by lazy {
-        Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
-    }
-
     private val _adminLoginError = MutableStateFlow(false)
     val adminLoginError: StateFlow<Boolean> = _adminLoginError.asStateFlow()
 
     private val _clients = MutableStateFlow<List<ClientLicense>>(emptyList())
     val clients: StateFlow<List<ClientLicense>> = _clients.asStateFlow()
+
+    // Códigos a los que se les está sumando tiempo. Hasta que termine se ve la fecha anterior, y
+    // sumar otra vez lo haría dos veces.
+    private val _extendingCodes = MutableStateFlow<Set<String>>(emptySet())
+    val extendingCodes: StateFlow<Set<String>> = _extendingCodes.asStateFlow()
 
     private val _adminError = MutableStateFlow<String?>(null)
     val adminError: StateFlow<String?> = _adminError.asStateFlow()
@@ -80,7 +81,7 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun refreshFromRemote(code: String) {
         val license = runCatching { repository.fetchByCode(code) }.getOrNull() ?: return
-        if (license.boundDeviceId != deviceId) {
+        if (license.boundDeviceId != prefs.deviceId) {
             // El administrador cerró la sesión de este dispositivo (o el código se
             // vinculó a otro): se olvida el código y se vuelve a pedir.
             prefs.clear()
@@ -108,12 +109,12 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
             val license = runCatching { repository.fetchByCode(trimmed) }.getOrNull()
             when {
                 license == null -> _codeError.value = true
-                license.boundDeviceId.isNotBlank() && license.boundDeviceId != deviceId -> {
+                license.boundDeviceId.isNotBlank() && license.boundDeviceId != prefs.deviceId -> {
                     _codeInUse.value = true
                 }
                 else -> {
                     if (license.boundDeviceId.isBlank()) {
-                        val bound = runCatching { repository.bindDevice(trimmed, deviceId) }
+                        val bound = runCatching { repository.bindDevice(trimmed, prefs.deviceId) }
                         if (bound.isFailure) {
                             // Sin vínculo, la próxima revalidación cerraría la sesión.
                             _codeInUse.value = true
@@ -147,9 +148,11 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshClients() {
-        viewModelScope.launch {
-            _clients.value = runCatching { repository.listAll() }.getOrDefault(emptyList())
-        }
+        viewModelScope.launch { loadClients() }
+    }
+
+    private suspend fun loadClients() {
+        _clients.value = runCatching { repository.listAll() }.getOrDefault(emptyList())
     }
 
     fun createClient(name: String, phone: String, onCreated: (ClientLicense) -> Unit) {
@@ -164,10 +167,13 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun extendClient(code: String, months: Int) {
+        if (code in _extendingCodes.value) return
+        _extendingCodes.update { it + code }
         viewModelScope.launch {
             runCatching { repository.activate(code, months) }
-                .onSuccess { refreshClients() }
+                .onSuccess { loadClients() }
                 .onFailure { e -> _adminError.value = e.message }
+            _extendingCodes.update { it - code }
         }
     }
 
