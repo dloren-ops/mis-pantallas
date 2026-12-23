@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
+import com.dloren.mispantallas.data.applyRenewalEdit
+import com.dloren.mispantallas.data.profilesOfSameAccount
+import com.dloren.mispantallas.data.withOtherRenewal
 import com.dloren.mispantallas.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,7 +55,8 @@ import java.util.Locale
 /**
  * Edición acotada desde la pestaña Renovaciones: solo los datos que hacen
  * falta para renovar la cuenta con el proveedor (correo, contraseña, cada
- * cuántos días toca renovar y la fecha de inicio de ese ciclo). No expone el
+ * cuántos días toca renovar y la fecha de inicio de ese ciclo). Son datos de la
+ * cuenta, así que al guardar valen para todos sus perfiles. No expone el
  * WhatsApp del cliente ni el ciclo de alquiler con el cliente, que se maneja
  * desde "Mis Pantallas".
  */
@@ -78,11 +82,14 @@ fun RenewalEditScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPauseConfirm by remember { mutableStateOf(false) }
+    // Perfiles de la cuenta con otra fecha de renovación: se pregunta antes de cambiarlos.
+    var otherRenewals by remember { mutableStateOf<List<Account>>(emptyList()) }
 
     LaunchedEffect(accountId) {
+        // Siempre: al girar el teléfono los campos se conservan, pero esto no.
+        original = viewModel.getAccount(accountId)
         if (!loaded) {
-            viewModel.getAccount(accountId)?.let { acc ->
-                original = acc
+            original?.let { acc ->
                 email = acc.email
                 password = acc.password
                 renewEveryDaysText = acc.renewEveryDays.takeIf { it > 0 }?.toString() ?: ""
@@ -96,9 +103,18 @@ fun RenewalEditScreen(
     fun buildUpdated(acc: Account): Account = acc.copy(
         email = email.trim(),
         password = password.trim(),
-        renewEveryDays = renewEveryDaysText.toIntOrNull()?.coerceIn(1, 30) ?: 0,
+        // Desde "Editar cuenta" se pueden poner más de 30: si acá no se tocan, quedan como están.
+        renewEveryDays = if (renewEveryDaysText == acc.renewEveryDays.toString()) {
+            acc.renewEveryDays
+        } else {
+            renewEveryDaysText.toIntOrNull()?.coerceIn(1, 30) ?: 0
+        },
         providerStartMillis = providerStartMillis
     )
+
+    fun saveAccount(acc: Account, includeOthers: Boolean) {
+        viewModel.saveAll(allAccounts.applyRenewalEdit(acc, buildUpdated(acc), includeOthers)) { onDone() }
+    }
 
     /** La misma cuenta con el proveedor suele tener varios perfiles (una fila por perfil). */
     fun sameEmailAccounts(acc: Account): List<Account> =
@@ -154,6 +170,14 @@ fun RenewalEditScreen(
                 readOnly = isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
+            val profileCount = original?.let { allAccounts.profilesOfSameAccount(it).size } ?: 0
+            if (!isReadOnly && profileCount > 1) {
+                Text(
+                    text = stringResource(R.string.renewal_edit_shared_hint, profileCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             OutlinedTextField(
                 value = renewEveryDaysText,
                 onValueChange = { new -> renewEveryDaysText = new.filter { it.isDigit() }.take(2) },
@@ -195,7 +219,10 @@ fun RenewalEditScreen(
             if (!isReadOnly) {
                 Button(
                     onClick = {
-                        original?.let { acc -> viewModel.save(buildUpdated(acc)) { onDone() } }
+                        original?.let { acc ->
+                            val others = allAccounts.withOtherRenewal(acc, buildUpdated(acc))
+                            if (others.isEmpty()) saveAccount(acc, includeOthers = false) else otherRenewals = others
+                        }
                     },
                     enabled = original != null,
                     modifier = Modifier.fillMaxWidth()
@@ -244,6 +271,26 @@ fun RenewalEditScreen(
         ) {
             DatePicker(state = pickerState)
         }
+    }
+
+    if (otherRenewals.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { otherRenewals = emptyList() },
+            title = { Text(stringResource(R.string.renewal_others_title)) },
+            text = { Text(stringResource(R.string.renewal_others_message, otherRenewals.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    otherRenewals = emptyList()
+                    original?.let { acc -> saveAccount(acc, includeOthers = true) }
+                }) { Text(stringResource(R.string.renewal_others_yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    otherRenewals = emptyList()
+                    original?.let { acc -> saveAccount(acc, includeOthers = false) }
+                }) { Text(stringResource(R.string.renewal_others_no)) }
+            }
+        )
     }
 
     if (showDeleteConfirm) {

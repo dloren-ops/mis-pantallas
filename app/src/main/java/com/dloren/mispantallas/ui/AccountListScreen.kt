@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -65,11 +66,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
+import com.dloren.mispantallas.data.withProviderRenewal
 import com.dloren.mispantallas.util.DAY_PRESETS
 import com.dloren.mispantallas.util.WhatsAppHelper
 import com.dloren.mispantallas.util.DateUtils
@@ -274,7 +277,7 @@ fun AccountListScreen(
     if (showCreateProfilesDialog) {
         CreateProfilesDialog(
             onDismiss = { showCreateProfilesDialog = false },
-            onCreate = { platform, email, password, durationDays, profileCount ->
+            onCreate = { platform, email, password, durationDays, renewEveryDays, profileCount ->
                 val now = DateUtils.nowStartOfDayMillis()
                 val generated = (1..profileCount).map { index ->
                     val customName = defaultNames.getOrNull(index - 1).orEmpty()
@@ -288,7 +291,7 @@ fun AccountListScreen(
                         durationDays = durationDays,
                         startDateMillis = now
                     )
-                }
+                }.withProviderRenewal(renewEveryDays, now)
                 viewModel.importAccounts(generated)
                 showCreateProfilesDialog = false
             }
@@ -335,9 +338,9 @@ internal fun PlatformFilterRow(
 }
 
 /**
- * Lista de cuentas reutilizada por [AccountListScreen], [NewProfilesScreen] y
- * [RenewalsScreen]. Si una cuenta todavía no tiene WhatsApp del cliente cargado,
- * enviar pide el número antes de abrir el chat (y lo guarda en la cuenta).
+ * Lista de cuentas reutilizada por [AccountListScreen] y [NewProfilesScreen]. Si una
+ * cuenta todavía no tiene WhatsApp del cliente cargado, enviar pide el número antes de
+ * abrir el chat (y lo guarda en la cuenta).
  */
 @Composable
 internal fun AccountsColumn(
@@ -354,8 +357,7 @@ internal fun AccountsColumn(
     onSendSelected: ((List<Account>, String) -> Unit)? = null,
     /** Todas las cuentas que se pueden seleccionar, aunque el filtro actual oculte algunas. */
     selectableAccounts: List<Account> = accounts,
-    onSendRenewalReminder: ((Account) -> Unit)? = null,
-    useProviderCountdown: Boolean = false
+    onSendRenewalReminder: ((Account) -> Unit)? = null
 ) {
     var pendingPhoneFor by remember { mutableStateOf<Account?>(null) }
     var pendingRentedFor by remember { mutableStateOf<Account?>(null) }
@@ -450,7 +452,6 @@ internal fun AccountsColumn(
                     } else {
                         null
                     },
-                    useProviderCountdown = useProviderCountdown,
                     isReadOnly = isReadOnly,
                     onToggleRented = if (allowStatusToggle && !isReadOnly && !selectionActive) {
                         {
@@ -586,8 +587,7 @@ internal fun AccountCard(
     onLongClick: (() -> Unit)? = null,
     isSelected: Boolean = false,
     selectionModeActive: Boolean = false,
-    onSendRenewalReminder: (() -> Unit)? = null,
-    useProviderCountdown: Boolean = false
+    onSendRenewalReminder: (() -> Unit)? = null
 ) {
     Card(
         modifier = Modifier
@@ -631,12 +631,7 @@ internal fun AccountCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                val countdownDays = if (useProviderCountdown) {
-                    account.providerRemainingDays() ?: account.remainingDays()
-                } else {
-                    account.remainingDays()
-                }
-                CountdownLabel(countdownDays, isProviderCountdown = useProviderCountdown)
+                CountdownLabel(account.remainingDays())
             }
             if (onToggleRented != null) {
                 IconButton(onClick = onToggleRented) {
@@ -717,7 +712,7 @@ private fun SelectionActionBar(
 
 /** Círculo de color con la inicial de la plataforma, para reconocer cuentas de un vistazo. */
 @Composable
-private fun PlatformAvatar(platform: String) {
+internal fun PlatformAvatar(platform: String) {
     val color = remember(platform) { colorForPlatform(platform) }
     Box(
         modifier = Modifier
@@ -738,12 +733,22 @@ private fun PlatformAvatar(platform: String) {
 @Composable
 private fun CreateProfilesDialog(
     onDismiss: () -> Unit,
-    onCreate: (platform: String, email: String, password: String, durationDays: Int, profileCount: Int) -> Unit
+    onCreate: (
+        platform: String,
+        email: String,
+        password: String,
+        durationDays: Int,
+        renewEveryDays: Int,
+        profileCount: Int
+    ) -> Unit
 ) {
     var platform by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var duration by remember { mutableStateOf("30") }
+    var renewEveryDaysText by remember { mutableStateOf("") }
+    // Vacío = sin renovación con el proveedor. Mismo rango que en "Editar renovación".
+    val isRenewEveryDaysValid = renewEveryDaysText.isEmpty() || renewEveryDaysText.toIntOrNull() in 1..30
     var profileCount by remember { mutableStateOf(1) }
 
     AlertDialog(
@@ -796,6 +801,16 @@ private fun CreateProfilesDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = renewEveryDaysText,
+                    onValueChange = { new -> renewEveryDaysText = new.filter { it.isDigit() }.take(2) },
+                    label = { Text(stringResource(R.string.field_renew_every_days)) },
+                    supportingText = { Text(stringResource(R.string.create_profiles_renew_hint)) },
+                    isError = !isRenewEveryDaysValid,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Text(
                     text = stringResource(R.string.profile_count_label),
                     style = MaterialTheme.typography.labelLarge
@@ -819,10 +834,11 @@ private fun CreateProfilesDialog(
                         email.trim(),
                         password.trim(),
                         duration.toIntOrNull() ?: 30,
+                        renewEveryDaysText.toIntOrNull() ?: 0,
                         profileCount
                     )
                 },
-                enabled = platform.isNotBlank() && email.isNotBlank()
+                enabled = platform.isNotBlank() && email.isNotBlank() && isRenewEveryDaysValid
             ) { Text(stringResource(R.string.admin_client_create)) }
         },
         dismissButton = {

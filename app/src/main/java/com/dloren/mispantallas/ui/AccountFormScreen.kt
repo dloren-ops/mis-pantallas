@@ -536,13 +536,11 @@ fun AccountFormScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val selected = siblingsToSync.filter { selectedSiblingIds.contains(it.id) }
+                    val updated = listOf(buildAccount()) +
+                        siblingsToSync.filter { selectedSiblingIds.contains(it.id) }.map { it.copy(email = newEmail) }
                     siblingsToSync = emptyList()
-                    viewModel.save(buildAccount()) { savedId ->
-                        viewModel.updateEmailForAccounts(selected, newEmail)
-                        val updatedPrimary = buildAccount().copy(id = savedId)
-                        val toNotify = (listOf(updatedPrimary) + selected.map { it.copy(email = newEmail) })
-                            .filter { it.clientPhone.isNotBlank() }
+                    viewModel.saveAll(updated) {
+                        val toNotify = updated.filter { it.clientPhone.isNotBlank() }
                         if (toNotify.isNotEmpty()) {
                             notifiedIds = emptySet()
                             accountsToNotify = toNotify

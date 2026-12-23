@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -24,11 +25,24 @@ interface AccountDao {
     suspend fun insert(account: Account): Long
 
     @Update
-    suspend fun update(account: Account)
-
-    @Delete
-    suspend fun delete(account: Account)
+    suspend fun updateAll(accounts: List<Account>)
 
     @Delete
     suspend fun deleteAll(accounts: List<Account>)
+
+    /** Guarda cambios de cuentas ya existentes, sin perder renovaciones (ver [renewalsToRestore]). */
+    @Transaction
+    suspend fun updateKeepingRenewals(accounts: List<Account>) {
+        val before = getAll()
+        updateAll(accounts)
+        updateAll(renewalsToRestore(before, getAll()))
+    }
+
+    /** Borra cuentas, sin perder la renovación de las que siguen (ver [renewalsToRestore]). */
+    @Transaction
+    suspend fun deleteKeepingRenewals(accounts: List<Account>) {
+        val before = getAll()
+        deleteAll(accounts)
+        updateAll(renewalsToRestore(before, getAll()))
+    }
 }

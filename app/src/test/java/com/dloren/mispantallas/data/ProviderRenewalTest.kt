@@ -1,0 +1,324 @@
+package com.dloren.mispantallas.data
+
+import com.dloren.mispantallas.util.DateUtils
+import com.dloren.mispantallas.util.DateUtils.toStartOfDayMillis
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Comprueba que en Renovaciones cada cuenta aparezca una sola vez, y que no se pierda de ahí. */
+class ProviderRenewalTest {
+
+    private val today = DateUtils.nowStartOfDayMillis()
+
+    private fun daysFromToday(days: Long): Long =
+        DateUtils.toLocalDate(today).plusDays(days).toStartOfDayMillis()
+
+    private fun profiles(
+        count: Int,
+        email: String = "cuenta@correo.com",
+        platform: String = "Netflix",
+        firstId: Long = 1L
+    ): List<Account> = (0 until count).map {
+        Account(
+            id = firstId + it,
+            platform = platform,
+            email = email,
+            password = "clave",
+            profileName = "Perfil ${it + 1}",
+            startDateMillis = today
+        )
+    }
+
+    /** Cinco perfiles creados juntos con renovación cada 30 días desde hoy. */
+    private val created = profiles(5).withProviderRenewal(renewEveryDays = 30, startMillis = today)
+
+    private fun Account.renewedOn(startMillis: Long, everyDays: Int = 30) =
+        copy(renewEveryDays = everyDays, providerStartMillis = startMillis)
+
+    // --- Crear perfiles ---
+
+    @Test
+    fun `cinco perfiles nuevos aparecen una sola vez en renovaciones`() {
+        val renewal = created.providerRenewals().single()
+
+        assertEquals(30L, renewal.carrier.providerRemainingDays(now = today))
+        assertTrue(renewal.rented.isEmpty())
+    }
+
+    @Test
+    fun `sin dias de proveedor los perfiles quedan como siempre`() {
+        assertEquals(profiles(5), profiles(5).withProviderRenewal(renewEveryDays = 0, startMillis = today))
+        assertTrue(profiles(5).providerRenewals().isEmpty())
+    }
+
+    @Test
+    fun `asignar el perfil a un cliente dias despues no corre la fecha del proveedor`() {
+        val sold = created.first().copy(clientPhone = "573001234567", startDateMillis = daysFromToday(10))
+
+        assertEquals(20L, sold.providerRemainingDays(now = daysFromToday(10)))
+        assertEquals(30L, sold.remainingDays(now = daysFromToday(10)))
+    }
+
+    // --- Lista de Renovaciones ---
+
+    @Test
+    fun `la cuenta muestra los clientes de todos sus perfiles`() {
+        val accounts = created.map { account ->
+            when (account.id) {
+                2L -> account.copy(clientPhone = "573001234567")
+                4L -> account.copy(clientPhone = "@Marisol116")
+                5L -> account.copy(clientPhone = "573001234567")
+                else -> account
+            }
+        }
+
+        val rented = accounts.reversed().providerRenewals().single().rented
+
+        assertEquals(
+            listOf("Perfil 2" to "573001234567", "Perfil 4" to "@Marisol116", "Perfil 5" to "573001234567"),
+            rented.map { it.profileName to it.clientPhone }
+        )
+    }
+
+    @Test
+    fun `no se mezclan cuentas de otro correo ni de otra plataforma`() {
+        val netflix = created.map { it.copy(clientPhone = "111") }
+        val disney = profiles(2, platform = "Disney+ Premium", firstId = 100L)
+            .withProviderRenewal(renewEveryDays = 10, startMillis = today)
+            .map { it.copy(clientPhone = "222") }
+        val other = profiles(1, email = "otra@correo.com", firstId = 200L).map { it.copy(clientPhone = "333") }
+
+        val renewals = (netflix + disney + other).providerRenewals()
+
+        // Primero la que vence antes; la que no tiene renovación no aparece.
+        assertEquals(listOf("Disney+ Premium", "Netflix"), renewals.map { it.carrier.platform })
+        assertEquals(listOf(setOf("222"), setOf("111")), renewals.map { r -> r.rented.map { it.clientPhone }.toSet() })
+    }
+
+    @Test
+    fun `el correo se reconoce aunque cambien mayusculas o espacios`() {
+        val accounts = listOf(
+            created[0],
+            created[1].copy(email = " Cuenta@Correo.com ", platform = "netflix", clientPhone = "111")
+        )
+
+        assertEquals(listOf("111"), accounts.providerRenewals().single().rented.map { it.clientPhone })
+    }
+
+    @Test
+    fun `las cuentas sin correo no se juntan entre si`() {
+        val accounts = profiles(2, email = "").map { it.renewedOn(today) }
+
+        assertEquals(2, accounts.providerRenewals().size)
+    }
+
+    @Test
+    fun `si los perfiles tienen fechas distintas se muestra la mas proxima`() {
+        val accounts = listOf(
+            created[0].renewedOn(today),
+            created[1].renewedOn(daysFromToday(-20)),
+            created[2].renewedOn(daysFromToday(-5))
+        )
+
+        assertEquals(created[1].id, accounts.providerRenewals().single().carrier.id)
+    }
+
+    // --- Editar renovación ---
+
+    @Test
+    fun `renovar con el proveedor solo cambia la fecha de la cuenta`() {
+        val edited = created[0].copy(providerStartMillis = daysFromToday(30))
+
+        assertTrue(created.withOtherRenewal(created[0], edited).isEmpty())
+        assertEquals(listOf(edited), created.applyRenewalEdit(created[0], edited, includeOthers = false))
+    }
+
+    @Test
+    fun `cambiar correo y contrasena vale para todos los perfiles de la cuenta`() {
+        val others = profiles(2, platform = "Disney+ Premium", firstId = 100L)
+        val edited = created[0].copy(email = "nueva@correo.com", password = "otra")
+
+        val saved = (created + others).applyRenewalEdit(created[0], edited, includeOthers = false)
+
+        assertEquals(created.map { it.id }, saved.map { it.id })
+        assertTrue(saved.all { it.email == "nueva@correo.com" && it.password == "otra" })
+        assertEquals(created.map { it.profileName }, saved.map { it.profileName })
+        assertEquals(1, saved.providerRenewals().size)
+    }
+
+    @Test
+    fun `lo que no se cambia queda como estaba en cada perfil`() {
+        val accounts = listOf(created[0], created[1].copy(password = "distinta"))
+        val edited = created[0].copy(email = "nueva@correo.com")
+
+        val saved = accounts.applyRenewalEdit(created[0], edited, includeOthers = false)
+
+        assertEquals(listOf("clave", "distinta"), saved.map { it.password })
+    }
+
+    @Test
+    fun `dejar el correo o la contrasena en blanco no los borra de los demas perfiles`() {
+        val edited = created[0].copy(email = "", password = "")
+
+        assertEquals(listOf(edited), created.applyRenewalEdit(created[0], edited, includeOthers = false))
+    }
+
+    @Test
+    fun `los perfiles con la misma fecha se renuevan juntos sin preguntar`() {
+        val accounts = created.map { it.renewedOn(daysFromToday(-30)) }
+        val edited = accounts[0].copy(providerStartMillis = today)
+
+        assertTrue(accounts.withOtherRenewal(accounts[0], edited).isEmpty())
+        val saved = accounts.applyRenewalEdit(accounts[0], edited, includeOthers = false)
+
+        assertEquals(5, saved.size)
+        assertEquals(30L, saved.providerRenewals().single().carrier.providerRemainingDays(now = today))
+    }
+
+    @Test
+    fun `los perfiles con otra fecha solo cambian si se confirma`() {
+        val accounts = listOf(
+            created[0].renewedOn(daysFromToday(-30)),
+            created[1].renewedOn(daysFromToday(-10)),
+            created[2]
+        )
+        val edited = accounts[0].copy(providerStartMillis = today)
+
+        assertEquals(listOf(accounts[1]), accounts.withOtherRenewal(accounts[0], edited))
+        assertEquals(listOf(edited), accounts.applyRenewalEdit(accounts[0], edited, includeOthers = false))
+        assertEquals(
+            listOf(edited, accounts[1].renewedOn(today)),
+            accounts.applyRenewalEdit(accounts[0], edited, includeOthers = true)
+        )
+    }
+
+    @Test
+    fun `no se pregunta si los demas ya tienen la fecha nueva`() {
+        val accounts = listOf(created[0].renewedOn(daysFromToday(-30)), created[1].renewedOn(today))
+        val edited = accounts[0].copy(providerStartMillis = today)
+
+        assertTrue(accounts.withOtherRenewal(accounts[0], edited).isEmpty())
+    }
+
+    @Test
+    fun `quitar los dias saca la cuenta de renovaciones`() {
+        val accounts = created.map { it.renewedOn(today) }
+        val edited = accounts[0].copy(renewEveryDays = 0)
+
+        val saved = accounts.applyRenewalEdit(accounts[0], edited, includeOthers = false)
+
+        assertTrue(saved.providerRenewals().isEmpty())
+    }
+
+    // --- Que la cuenta no desaparezca de Renovaciones ---
+
+    @Test
+    fun `al borrar el perfil que lleva la renovacion la hereda otro de la cuenta`() {
+        val changes = renewalsToRestore(before = created, after = created.drop(1))
+
+        assertEquals(listOf(created[1].renewedOn(today)), changes)
+    }
+
+    @Test
+    fun `borrar un perfil sin renovacion o la cuenta entera no cambia nada`() {
+        val others = profiles(3, email = "otra@correo.com", firstId = 100L)
+
+        assertTrue(renewalsToRestore(before = created, after = created.dropLast(2)).isEmpty())
+        assertTrue(renewalsToRestore(before = created + others, after = others).isEmpty())
+    }
+
+    @Test
+    fun `no se hereda a otra plataforma aunque use el mismo correo`() {
+        val disney = profiles(4, platform = "Disney+ Premium", firstId = 100L)
+
+        assertTrue(renewalsToRestore(before = created + disney, after = disney).isEmpty())
+    }
+
+    @Test
+    fun `si otro perfil ya tiene su propia renovacion no se toca`() {
+        val accounts = listOf(created[0], created[1].renewedOn(daysFromToday(-5)), created[2])
+
+        assertTrue(renewalsToRestore(before = accounts, after = accounts.drop(1)).isEmpty())
+    }
+
+    @Test
+    fun `si la renovacion seguia la fecha del cliente se hereda esa misma fecha`() {
+        val carrier = created[0].copy(providerStartMillis = 0L, startDateMillis = daysFromToday(-12))
+        val sibling = created[1].copy(startDateMillis = daysFromToday(-3))
+
+        val heir = renewalsToRestore(before = listOf(carrier, sibling), after = listOf(sibling)).single()
+
+        assertEquals(18L, heir.providerRemainingDays(now = today))
+        assertEquals(sibling.startDateMillis, heir.startDateMillis)
+    }
+
+    @Test
+    fun `si se borran varias renovaciones de la cuenta se hereda la mas proxima`() {
+        val accounts = listOf(created[0], created[1].renewedOn(daysFromToday(-20)), created[2])
+
+        val heir = renewalsToRestore(before = accounts, after = accounts.drop(2)).single()
+
+        assertEquals(10L, heir.providerRemainingDays(now = today))
+    }
+
+    @Test
+    fun `si el perfil pasa a otro correo las dos cuentas quedan en renovaciones`() {
+        val moved = created[0].copy(email = "nueva@correo.com")
+
+        val changes = renewalsToRestore(before = created, after = listOf(moved) + created.drop(1))
+
+        assertEquals(listOf(created[1].renewedOn(today)), changes)
+    }
+
+    @Test
+    fun `si pasa a una cuenta que ya tiene su fecha vale la de esa cuenta`() {
+        val other = profiles(2, email = "otra@correo.com", firstId = 100L)
+            .withProviderRenewal(renewEveryDays = 30, startMillis = daysFromToday(-2))
+        val moved = created[0].copy(email = "otra@correo.com")
+
+        val changes = renewalsToRestore(before = created + other, after = listOf(moved) + created.drop(1) + other)
+
+        assertEquals(
+            listOf(created[1].renewedOn(today), moved.copy(renewEveryDays = 0, providerStartMillis = 0L)),
+            changes
+        )
+    }
+
+    @Test
+    fun `si al pasarlo se le puso otra fecha la conserva`() {
+        val other = profiles(2, email = "otra@correo.com", firstId = 100L)
+            .withProviderRenewal(renewEveryDays = 30, startMillis = daysFromToday(-2))
+        val moved = created[0].copy(email = "otra@correo.com").renewedOn(daysFromToday(3), everyDays = 15)
+
+        val changes = renewalsToRestore(before = created + other, after = listOf(moved) + created.drop(1) + other)
+
+        assertEquals(listOf(created[1].renewedOn(today)), changes)
+    }
+
+    @Test
+    fun `si varios perfiles con fecha pasan juntos a un correo nuevo no la pierden`() {
+        val accounts = created.take(4).map { it.renewedOn(daysFromToday(-it.id)) } + created[4]
+        val moved = accounts.take(4).map { it.copy(email = "nueva@correo.com") }
+
+        val changes = renewalsToRestore(before = accounts, after = moved + accounts[4])
+
+        // Al que queda en la cuenta de antes le toca la más próxima de las que tenía.
+        assertEquals(listOf(accounts[4].renewedOn(daysFromToday(-4))), changes)
+    }
+
+    @Test
+    fun `si toda la cuenta cambia de correo la renovacion se va con ella`() {
+        val moved = created.map { it.copy(email = "otra@correo.com") }
+
+        assertTrue(renewalsToRestore(before = created, after = moved).isEmpty())
+        assertEquals("otra@correo.com", moved.providerRenewals().single().carrier.email)
+    }
+
+    @Test
+    fun `quitar la renovacion a mano no se la pasa a otro perfil`() {
+        val cleared = created.map { it.copy(renewEveryDays = 0) }
+
+        assertTrue(renewalsToRestore(before = created, after = cleared).isEmpty())
+    }
+}
