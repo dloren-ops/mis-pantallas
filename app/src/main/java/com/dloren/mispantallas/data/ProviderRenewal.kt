@@ -136,7 +136,7 @@ fun renewalsToRestore(before: List<Account>, after: List<Account>): List<Account
 private val Account.providerAccountKey: Pair<String, String>?
     get() = if (email.isBlank()) null else email.trim().lowercase() to platform.trim().lowercase()
 
-private fun Account.isSameProviderAccount(other: Account): Boolean =
+internal fun Account.isSameProviderAccount(other: Account): Boolean =
     providerAccountKey != null && providerAccountKey == other.providerAccountKey
 
 private fun Account.hasSameRenewal(other: Account): Boolean {

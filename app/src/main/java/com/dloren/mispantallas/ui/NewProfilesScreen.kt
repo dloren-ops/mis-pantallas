@@ -24,12 +24,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
+import com.dloren.mispantallas.data.newestFirst
 import com.dloren.mispantallas.util.DateUtils
 import com.dloren.mispantallas.util.WhatsAppHelper
 
 /**
  * Perfiles generados en bloque que todavía no se asignaron a ningún cliente
- * (sin WhatsApp cargado), listos para editar y enviar.
+ * (sin WhatsApp cargado), listos para editar y enviar. Las cuentas recién creadas
+ * salen arriba.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,7 +43,7 @@ fun NewProfilesScreen(
     isReadOnly: Boolean = false
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
-    val newAccounts = remember(accounts) { accounts.filter { it.clientPhone.isBlank() } }
+    val newAccounts = remember(accounts) { accounts.newestFirst().filter { it.clientPhone.isBlank() } }
     var selectedPlatform by remember { mutableStateOf<String?>(null) }
     val filteredAccounts = remember(newAccounts, selectedPlatform) {
         if (selectedPlatform == null) newAccounts else newAccounts.filter { it.platform == selectedPlatform }

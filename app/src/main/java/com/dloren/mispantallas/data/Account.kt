@@ -79,3 +79,16 @@ data class Account(
         return ChronoUnit.DAYS.between(DateUtils.toLocalDate(now), providerEndLocalDate)
     }
 }
+
+/**
+ * Por orden de creación, de las más nuevas a las más viejas. Los perfiles de una cuenta que se
+ * crearon juntos quedan en su orden (1, 2, 3...).
+ */
+fun List<Account>.newestFirst(): List<Account> {
+    val batches = mutableListOf<MutableList<Account>>()
+    sortedBy { it.id }.forEach { account ->
+        val batch = batches.lastOrNull()?.takeIf { it.last().isSameProviderAccount(account) }
+        if (batch != null) batch += account else batches += mutableListOf(account)
+    }
+    return batches.asReversed().flatten()
+}
