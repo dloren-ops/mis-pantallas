@@ -9,6 +9,7 @@ import com.dloren.mispantallas.data.AccountRepository
 import com.dloren.mispantallas.data.AppDatabase
 import com.dloren.mispantallas.data.BackupRepository
 import com.dloren.mispantallas.data.ImportResult
+import com.dloren.mispantallas.data.Payment
 import com.dloren.mispantallas.util.BackupData
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,8 +18,7 @@ import kotlinx.coroutines.launch
 
 class AccountViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val repository: AccountRepository =
-        AccountRepository(AppDatabase.getInstance(app).accountDao())
+    private val repository = AccountRepository(AppDatabase.getInstance(app))
 
     private val backupRepository = BackupRepository(AppDatabase.getInstance(app))
 
@@ -57,6 +57,14 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
         if (accounts.isEmpty()) return
         viewModelScope.launch {
             repository.updateAll(accounts)
+            onSaved()
+        }
+    }
+
+    /** Guarda la renovación de un alquiler y, si el cliente pagó, su [payment]. */
+    fun renew(account: Account, payment: Payment?, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            repository.renew(account, payment)
             onSaved()
         }
     }

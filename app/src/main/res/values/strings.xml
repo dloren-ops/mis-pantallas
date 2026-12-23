@@ -67,6 +67,7 @@
     <string name="provider_days_left">Proveedor: %1$d días restantes</string>
     <string name="provider_last_day">Proveedor: último día</string>
     <string name="provider_expired_today">Proveedor: vence hoy</string>
+    <string name="provider_expired_yesterday">Proveedor: venció ayer</string>
     <string name="provider_expired_ago">Proveedor: vencido hace %1$d días</string>
 
     <!-- WhatsApp -->
@@ -82,6 +83,24 @@
     <string name="default_renewal_reminder_message">¡Hola! 👋 Espero que estés muy bien. Te escribo porque {plataforma} vence el {fecha}. ¿Te gustaría renovar?</string>
     <string name="renewal_reminder_platform_phrase">tu pantalla de %1$s</string>
     <string name="renewal_reminder_platform_phrase_generic">tu pantalla</string>
+
+    <!-- Renovar el alquiler de un cliente -->
+    <string name="renew">Renovar</string>
+    <string name="renew_title">Renovar %1$s</string>
+    <string name="renew_title_generic">Renovar pantalla</string>
+    <string name="renew_days">Días de la renovación</string>
+    <string name="renew_from_today">Contar desde hoy</string>
+    <string name="renew_from_expiry">Contar desde que venció (%1$s)</string>
+    <string name="renew_until">Queda hasta el %1$s</string>
+    <string name="renew_amount_recorded">Se anota un pago de %1$s</string>
+    <string name="renew_amount_empty">Sin monto no se anota ningún pago.</string>
+    <string name="renew_keep_price">Usar este precio de ahora en adelante</string>
+    <string name="renew_send_confirmation">Confirmarle por WhatsApp</string>
+    <string name="renew_payment_note">Renovación por %1$d días</string>
+    <string name="renewed_until">Renovada hasta el %1$s.</string>
+    <string name="rental_expires">Vence el %1$s</string>
+    <string name="rental_expired">Venció el %1$s</string>
+    <string name="default_renewal_confirmation_message">¡Hola! 👋 Te confirmo que {plataforma} quedó renovada hasta el {fecha}. ¡Muchas gracias!</string>
 
     <!-- Licencia de la app -->
     <string name="license_enter_code">Ingresá tu código de acceso</string>
@@ -154,6 +173,9 @@
     <string name="settings_renewal_reminder_section">Mensaje de renovación</string>
     <string name="settings_renewal_reminder_hint">Mensaje que se envía al preguntarle a un cliente si desea renovar. Usá {plataforma} y {fecha} para incluir la plataforma y la fecha de vencimiento. Dejalo vacío para usar el mensaje predeterminado.</string>
     <string name="field_renewal_reminder_message">Mensaje de renovación</string>
+    <string name="settings_renewal_confirmation_section">Confirmación de renovación</string>
+    <string name="settings_renewal_confirmation_hint">Mensaje que se envía después de renovarle una pantalla a un cliente. Usá {plataforma} y {fecha} para incluir la plataforma y la fecha nueva de vencimiento. Dejalo vacío para usar el mensaje predeterminado.</string>
+    <string name="field_renewal_confirmation_message">Confirmación de renovación</string>
     <string name="settings_reminder_section">Recordatorio de vencimiento</string>
     <string name="settings_reminder_hint">Con cuántos días de anticipación te avisamos que una pantalla está por vencer.</string>
     <string name="field_reminder_days">Días de anticipación</string>

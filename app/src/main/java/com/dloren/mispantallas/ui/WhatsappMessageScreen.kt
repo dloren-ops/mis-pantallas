@@ -20,7 +20,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,20 +40,13 @@ fun WhatsappMessageScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val storedMessage by viewModel.whatsappMessage.collectAsStateWithLifecycle()
     val storedFooter by viewModel.whatsappFooter.collectAsStateWithLifecycle()
     val storedRenewalReminder by viewModel.renewalReminderMessage.collectAsStateWithLifecycle()
+    val storedRenewalConfirmation by viewModel.renewalConfirmationMessage.collectAsStateWithLifecycle()
 
-    var message by remember { mutableStateOf("") }
-    var footer by remember { mutableStateOf("") }
-    var renewalReminder by remember { mutableStateOf("") }
-    var loaded by remember { mutableStateOf(false) }
-
-    LaunchedEffect(storedMessage, storedFooter, storedRenewalReminder) {
-        if (!loaded) {
-            message = storedMessage
-            footer = storedFooter
-            renewalReminder = storedRenewalReminder
-            loaded = true
-        }
-    }
+    // null: no se tocó, así que se ve el que está guardado y al guardar no se cambia.
+    var message by remember { mutableStateOf<String?>(null) }
+    var footer by remember { mutableStateOf<String?>(null) }
+    var renewalReminder by remember { mutableStateOf<String?>(null) }
+    var renewalConfirmation by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -82,7 +74,7 @@ fun WhatsappMessageScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedTextField(
-                value = message,
+                value = message ?: storedMessage,
                 onValueChange = { message = it },
                 label = { Text(stringResource(R.string.field_whatsapp_header)) },
                 minLines = 3,
@@ -94,7 +86,7 @@ fun WhatsappMessageScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedTextField(
-                value = footer,
+                value = footer ?: storedFooter,
                 onValueChange = { footer = it },
                 label = { Text(stringResource(R.string.field_whatsapp_footer)) },
                 minLines = 2,
@@ -111,17 +103,35 @@ fun WhatsappMessageScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedTextField(
-                value = renewalReminder,
+                value = renewalReminder ?: storedRenewalReminder,
                 onValueChange = { renewalReminder = it },
                 label = { Text(stringResource(R.string.field_renewal_reminder_message)) },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth()
             )
+            Text(
+                text = stringResource(R.string.settings_renewal_confirmation_section),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(R.string.settings_renewal_confirmation_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = renewalConfirmation ?: storedRenewalConfirmation,
+                onValueChange = { renewalConfirmation = it },
+                label = { Text(stringResource(R.string.field_renewal_confirmation_message)) },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
             Button(
                 onClick = {
-                    viewModel.saveWhatsappMessage(message.trim())
-                    viewModel.saveWhatsappFooter(footer.trim())
-                    viewModel.saveRenewalReminderMessage(renewalReminder.trim())
+                    message?.let { viewModel.saveWhatsappMessage(it.trim()) }
+                    footer?.let { viewModel.saveWhatsappFooter(it.trim()) }
+                    renewalReminder?.let { viewModel.saveRenewalReminderMessage(it.trim()) }
+                    renewalConfirmation?.let { viewModel.saveRenewalConfirmationMessage(it.trim()) }
                     Toast.makeText(context, R.string.settings_saved, Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.fillMaxWidth()

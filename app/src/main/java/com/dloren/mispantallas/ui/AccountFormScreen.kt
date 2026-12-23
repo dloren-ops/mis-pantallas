@@ -68,7 +68,10 @@ import com.dloren.mispantallas.data.withLoginOf
 import com.dloren.mispantallas.util.DAY_PRESETS
 import com.dloren.mispantallas.util.DateUtils
 import com.dloren.mispantallas.util.WhatsAppHelper
+import com.dloren.mispantallas.util.amountText
+import com.dloren.mispantallas.util.filterAmountInput
 import com.dloren.mispantallas.util.formatCurrency
+import com.dloren.mispantallas.util.parseAmount
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -98,6 +101,7 @@ fun AccountFormScreen(
     val original = remember(allAccounts, accountId) { allAccounts.firstOrNull { it.id == accountId } }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showAddPaymentDialog by remember { mutableStateOf(false) }
+    var showRenewDialog by remember { mutableStateOf(false) }
     var siblingsToSync by remember { mutableStateOf<List<Account>>(emptyList()) }
     var selectedSiblingIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var accountsToNotify by remember { mutableStateOf<List<Account>>(emptyList()) }
@@ -119,7 +123,7 @@ fun AccountFormScreen(
         mutableStateOf(prefill?.startDateMillis ?: DateUtils.nowStartOfDayMillis())
     }
     var price by rememberSaveable(accountId) {
-        mutableStateOf(prefill?.price?.takeIf { it > 0.0 }?.toString() ?: "")
+        mutableStateOf(amountText(prefill?.price ?: 0.0))
     }
     var renewEveryDaysText by rememberSaveable(accountId) {
         mutableStateOf((prefill?.renewEveryDays ?: 0).takeIf { it > 0 }?.toString() ?: "")
@@ -151,7 +155,7 @@ fun AccountFormScreen(
                 clientPhone = acc.clientPhone
                 duration = acc.durationDays.toString()
                 startDate = acc.startDateMillis
-                price = if (acc.price > 0.0) acc.price.toString() else ""
+                price = amountText(acc.price)
                 renewEveryDaysText = acc.renewEveryDays.takeIf { it > 0 }?.toString() ?: ""
                 providerStartMillis = acc.providerStartMillis
                 status = acc.status
@@ -180,7 +184,7 @@ fun AccountFormScreen(
         soldDateMillis = soldDateMillis,
         renewEveryDays = renewEveryDaysText.toIntOrNull()?.coerceAtLeast(0) ?: 0,
         providerStartMillis = providerStartMillis,
-        price = price.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        price = parseAmount(price) ?: 0.0
     ).withClient(buildClient())
 
     /** Guarda esta pantalla con [others] y, si el cambio es de su cliente, las demás que tiene. */
@@ -223,6 +227,8 @@ fun AccountFormScreen(
         ) {
             if (isReadOnly) {
                 ReadOnlyBanner()
+            } else if (original?.isRented == true) {
+                RentalSummaryCard(original, onRenew = { showRenewDialog = true })
             }
             PlatformSelector(
                 platform = platform,
@@ -332,9 +338,7 @@ fun AccountFormScreen(
             )
             OutlinedTextField(
                 value = price,
-                onValueChange = { new ->
-                    price = new.filterIndexed { index, c -> c.isDigit() || (c == '.' && new.indexOf('.') == index) }
-                },
+                onValueChange = { price = filterAmountInput(it) },
                 label = { Text(stringResource(R.string.field_price)) },
                 singleLine = true,
                 readOnly = isReadOnly,
@@ -699,6 +703,22 @@ fun AccountFormScreen(
         )
     }
 
+    if (showRenewDialog && original != null) {
+        RenewRentalDialog(
+            account = original,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = { showRenewDialog = false },
+            onRenewed = { renewed ->
+                // Sin esto, al tocar Guardar volverían los días y el precio de antes.
+                duration = renewed.durationDays.toString()
+                startDate = renewed.startDateMillis
+                price = amountText(renewed.price)
+                providerStartMillis = renewed.providerStartMillis
+            }
+        )
+    }
+
     if (showAddPaymentDialog) {
         AddPaymentDialog(
             onDismiss = { showAddPaymentDialog = false },
@@ -766,9 +786,7 @@ private fun AddPaymentDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = amount,
-                    onValueChange = { new ->
-                        amount = new.filterIndexed { index, c -> c.isDigit() || (c == '.' && new.indexOf('.') == index) }
-                    },
+                    onValueChange = { amount = filterAmountInput(it) },
                     label = { Text(stringResource(R.string.field_payment_amount)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -797,8 +815,8 @@ private fun AddPaymentDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(amount.toDoubleOrNull() ?: 0.0, dateMillis, note.trim()) },
-                enabled = amount.toDoubleOrNull() != null
+                onClick = { onSave(parseAmount(amount) ?: 0.0, dateMillis, note.trim()) },
+                enabled = parseAmount(amount) != null
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {

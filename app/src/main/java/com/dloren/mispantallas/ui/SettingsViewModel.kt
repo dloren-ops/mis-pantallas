@@ -53,6 +53,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             initialValue = ""
         )
 
+    val renewalConfirmationMessage: StateFlow<String> = appSettingsPrefs.renewalConfirmationMessage
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ""
+        )
+
     val reminderDays: StateFlow<Int> = appSettingsPrefs.reminderDays
         .stateIn(
             scope = viewModelScope,
@@ -86,6 +93,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveRenewalReminderMessage(message: String) {
         viewModelScope.launch { appSettingsPrefs.saveRenewalReminderMessage(message) }
+    }
+
+    fun saveRenewalConfirmationMessage(message: String) {
+        viewModelScope.launch { appSettingsPrefs.saveRenewalConfirmationMessage(message) }
     }
 
     fun saveReminderDays(days: Int) {

@@ -73,6 +73,7 @@ fun ClientsScreen(
     val whatsappFooter by settingsViewModel.whatsappFooter.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
+    var accountToRenew by remember { mutableStateOf<Account?>(null) }
 
     val groups = remember(accounts, searchQuery) {
         accounts.byClient()
@@ -131,6 +132,7 @@ fun ClientsScreen(
                             onToggle = { expanded[group.key] = !(expanded[group.key] ?: false) },
                             onAccountClick = onAccountClick,
                             onSend = { account -> WhatsAppHelper.sendToWhatsApp(context, account, whatsappMessage, whatsappFooter) },
+                            onRenew = { accountToRenew = it },
                             onEditClient = { client ->
                                 viewModel.saveAll(group.accounts.map { it.withClient(client) })
                             },
@@ -142,6 +144,15 @@ fun ClientsScreen(
             }
         }
     }
+
+    accountToRenew?.let { account ->
+        RenewRentalDialog(
+            account = account,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = { accountToRenew = null }
+        )
+    }
 }
 
 @Composable
@@ -151,6 +162,7 @@ private fun ClientGroupCard(
     onToggle: () -> Unit,
     onAccountClick: (Long) -> Unit,
     onSend: (Account) -> Unit,
+    onRenew: (Account) -> Unit,
     onEditClient: (Client) -> Unit,
     onDeleteClient: () -> Unit,
     isReadOnly: Boolean
@@ -217,6 +229,7 @@ private fun ClientGroupCard(
                             account = account,
                             onClick = { onAccountClick(account.id) },
                             onSend = { onSend(account) },
+                            onRenew = { onRenew(account) },
                             isReadOnly = isReadOnly,
                             showClient = false
                         )

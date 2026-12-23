@@ -120,6 +120,7 @@ fun AccountListScreen(
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
     var showCreateProfilesDialog by remember { mutableStateOf(false) }
+    var accountToRenew by remember { mutableStateOf<Account?>(null) }
 
     Scaffold(
         topBar = {
@@ -253,6 +254,7 @@ fun AccountListScreen(
                 onSendRenewalReminder = { account ->
                     WhatsAppHelper.sendRenewalReminder(context, account, renewalReminderMessage)
                 },
+                onRenew = { accountToRenew = it },
                 allowStatusToggle = true,
                 onMarkAsRented = { account, client -> viewModel.save(account.rentedTo(client)) },
                 onMarkAsNew = { account -> viewModel.save(account.withClient(Client())) },
@@ -265,6 +267,15 @@ fun AccountListScreen(
                 }
             )
         }
+    }
+
+    accountToRenew?.let { account ->
+        RenewRentalDialog(
+            account = account,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = { accountToRenew = null }
+        )
     }
 
     if (showCreateProfilesDialog) {
@@ -352,6 +363,7 @@ internal fun AccountsColumn(
     /** Todas las cuentas que se pueden seleccionar, aunque el filtro actual oculte algunas. */
     selectableAccounts: List<Account> = accounts,
     onSendRenewalReminder: ((Account) -> Unit)? = null,
+    onRenew: ((Account) -> Unit)? = null,
     /** Los que ya tienen alguna pantalla, para elegirlos al asignar otra. */
     knownClients: List<Client> = emptyList()
 ) {
@@ -445,6 +457,11 @@ internal fun AccountsColumn(
                     },
                     onSendRenewalReminder = if (onSendRenewalReminder != null && account.isRented) {
                         { onSendRenewalReminder(account) }
+                    } else {
+                        null
+                    },
+                    onRenew = if (onRenew != null && account.isRented) {
+                        { onRenew(account) }
                     } else {
                         null
                     },
@@ -555,8 +572,10 @@ internal fun AccountCard(
     isSelected: Boolean = false,
     selectionModeActive: Boolean = false,
     onSendRenewalReminder: (() -> Unit)? = null,
+    onRenew: (() -> Unit)? = null,
     showClient: Boolean = true
 ) {
+    val showRenew = onRenew != null && !isReadOnly && !selectionModeActive
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -570,7 +589,7 @@ internal fun AccountCard(
     ) {
         // Los botones van al lado del título y no de los datos, para que el nombre del cliente y el
         // correo tengan todo el ancho.
-        Column(modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 16.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = if (showRenew) 4.dp else 16.dp)) {
             Row(
                 modifier = Modifier.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -617,7 +636,7 @@ internal fun AccountCard(
                     }
                 }
             }
-            Column(modifier = Modifier.padding(start = 52.dp, end = 12.dp)) {
+            Column(modifier = Modifier.padding(start = 52.dp)) {
                 if (showClient && account.isRented) {
                     ClientLabel(account.client)
                 }
@@ -634,7 +653,14 @@ internal fun AccountCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                CountdownLabel(account.remainingDays(rememberToday()))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CountdownLabel(account.remainingDays(rememberToday()))
+                    }
+                    if (onRenew != null && showRenew) {
+                        TextButton(onClick = onRenew) { Text(stringResource(R.string.renew)) }
+                    }
+                }
             }
         }
     }
@@ -834,6 +860,9 @@ internal fun rememberToday(): Long {
 @Composable
 internal fun CountdownLabel(remaining: Long, isProviderCountdown: Boolean = false) {
     val (text, color) = when {
+        remaining == -1L -> stringResource(
+            if (isProviderCountdown) R.string.provider_expired_yesterday else R.string.expired_yesterday
+        ) to Color(0xFFB3261E)
         remaining < 0L -> stringResource(
             if (isProviderCountdown) R.string.provider_expired_ago else R.string.expired_ago,
             -remaining

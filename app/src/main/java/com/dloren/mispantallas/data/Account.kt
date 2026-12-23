@@ -88,11 +88,15 @@ data class Account(
 
     fun withClient(client: Client): Account = copy(clientName = client.name, clientPhone = client.phone)
 
+    /** Este perfil alquilado a [client], con sus días contados desde [startMillis]. */
+    fun rentedTo(client: Client, startMillis: Long = DateUtils.nowStartOfDayMillis()): Account =
+        withClient(client).startingAt(startMillis)
+
     /**
-     * Este perfil alquilado a [client], con sus días contados desde [startMillis]. Lo que falta
-     * con el proveedor no cambia: si seguía la fecha del alquiler, se queda en la que tenía.
+     * Con los días del alquiler contados desde [startMillis]. Lo que falta con el proveedor no
+     * cambia: si seguía la fecha del alquiler, se queda en la que tenía.
      */
-    fun rentedTo(client: Client, startMillis: Long = DateUtils.nowStartOfDayMillis()): Account = withClient(client).copy(
+    fun startingAt(startMillis: Long): Account = copy(
         startDateMillis = startMillis,
         providerStartMillis = if (renewEveryDays > 0 && providerStartMillis == 0L) {
             startDateMillis

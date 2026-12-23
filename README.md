@@ -9,6 +9,8 @@ plataformas de streaming en alquiler (Netflix, Disney+, etc.).
   plataforma, nombre y WhatsApp del cliente, y duración del alquiler.
 - **Cuenta regresiva**: cada cuenta muestra los días restantes hasta el
   vencimiento, con colores (verde / naranja / rojo) según cuánto falte.
+- **Renovar**: suma los días al alquiler, anota el pago y le confirma al cliente
+  por WhatsApp hasta cuándo quedó.
 - **Enviar por WhatsApp**: comparte los datos al cliente con un mensaje
   predeterminado. Si se carga el número del cliente abre el chat directo
   (`wa.me`), si no, abre el selector de WhatsApp.
