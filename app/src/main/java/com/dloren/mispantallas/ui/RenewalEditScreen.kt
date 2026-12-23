@@ -46,6 +46,7 @@ import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
 import com.dloren.mispantallas.data.applyRenewalEdit
 import com.dloren.mispantallas.data.profilesOfSameAccount
+import com.dloren.mispantallas.data.withNewLoginIn
 import com.dloren.mispantallas.data.withOtherRenewal
 import com.dloren.mispantallas.util.DateUtils
 import java.text.SimpleDateFormat
@@ -65,6 +66,7 @@ import java.util.Locale
 fun RenewalEditScreen(
     accountId: Long,
     viewModel: AccountViewModel,
+    settingsViewModel: SettingsViewModel,
     pausedAccountsViewModel: PausedAccountsViewModel,
     onDone: () -> Unit,
     onBack: () -> Unit,
@@ -84,6 +86,8 @@ fun RenewalEditScreen(
     var showPauseConfirm by remember { mutableStateOf(false) }
     // Perfiles de la cuenta con otra fecha de renovación: se pregunta antes de cambiarlos.
     var otherRenewals by remember { mutableStateOf<List<Account>>(emptyList()) }
+    // Pantallas que cambiaron de correo o contraseña, para avisarles a sus clientes.
+    var idsToNotify by rememberSaveable { mutableStateOf(emptySet<Long>()) }
 
     LaunchedEffect(accountId) {
         // Siempre: al girar el teléfono los campos se conservan, pero esto no.
@@ -113,7 +117,11 @@ fun RenewalEditScreen(
     )
 
     fun saveAccount(acc: Account, includeOthers: Boolean) {
-        viewModel.saveAll(allAccounts.applyRenewalEdit(acc, buildUpdated(acc), includeOthers)) { onDone() }
+        val saved = allAccounts.applyRenewalEdit(acc, buildUpdated(acc), includeOthers)
+        val toNotify = allAccounts.withNewLoginIn(saved)
+        viewModel.saveAll(saved) {
+            if (toNotify.isEmpty()) onDone() else idsToNotify = toNotify.mapTo(HashSet()) { it.id }
+        }
     }
 
     Scaffold(
@@ -281,6 +289,19 @@ fun RenewalEditScreen(
                     otherRenewals = emptyList()
                     original?.let { acc -> saveAccount(acc, includeOthers = false) }
                 }) { Text(stringResource(R.string.renewal_others_no)) }
+            }
+        )
+    }
+
+    val accountsToNotify = allAccounts.filter { it.id in idsToNotify }
+    if (accountsToNotify.isNotEmpty()) {
+        NotifyClientsDialog(
+            accounts = accountsToNotify,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = {
+                idsToNotify = emptySet()
+                onDone()
             }
         )
     }

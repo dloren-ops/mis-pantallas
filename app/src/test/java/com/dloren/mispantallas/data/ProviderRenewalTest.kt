@@ -335,6 +335,69 @@ class ProviderRenewalTest {
         assertEquals("nueva@correo.com", ownPassword.withLoginOf(created[0], edited).email)
     }
 
+    // --- A quién le toca el cambio y a quién hay que avisarle ---
+
+    private val disney = profiles(2, platform = "Disney+ Premium", firstId = 100L)
+
+    @Test
+    fun `con otro correo se ofrecen todas las que tenian el anterior`() {
+        val other = profiles(1, email = "otra@correo.com", firstId = 200L)
+        val edited = created[0].copy(email = "nueva@correo.com")
+
+        assertEquals(created.drop(1) + disney, (created + disney + other).sharingLoginOf(created[0], edited))
+    }
+
+    @Test
+    fun `con solo otra contrasena se ofrecen los perfiles de esa cuenta`() {
+        val edited = created[0].copy(password = "nueva")
+        val alreadyChanged = created[4].copy(password = "nueva")
+
+        assertEquals(created.subList(1, 4), (created.take(4) + alreadyChanged + disney).sharingLoginOf(created[0], edited))
+    }
+
+    @Test
+    fun `si no cambio el correo ni la contrasena no se ofrece nada`() {
+        listOf(
+            created[0],
+            created[0].copy(email = " CUENTA@correo.com "),
+            created[0].copy(password = ""),
+            created[0].copy(email = ""),
+            created[0].copy(profileName = "Otro", clientName = "Ana"),
+            // Con otra plataforma ya no es un perfil de esta cuenta: su contraseña no vale para las demás.
+            created[0].copy(platform = "Max", password = "nueva")
+        ).forEach { edited ->
+            assertEquals(edited.toString(), emptyList<Account>(), (created + disney).sharingLoginOf(created[0], edited))
+        }
+    }
+
+    @Test
+    fun `se avisa a los que tienen cliente y les cambio el correo o la contrasena`() {
+        val accounts = created.take(3).mapIndexed { i, account -> if (i < 2) account.copy(clientName = "Cliente $i") else account }
+
+        val newPassword = accounts.map { it.copy(password = "nueva") }
+        assertEquals(newPassword.take(2), accounts.withNewLoginIn(newPassword))
+        val newEmail = accounts.map { it.copy(email = "nueva@correo.com") }
+        assertEquals(newEmail.take(2), accounts.withNewLoginIn(newEmail))
+        // Se alquiló al mismo tiempo que cambió.
+        val rentedNow = accounts[2].copy(password = "nueva", clientName = "Ana")
+        assertEquals(listOf(rentedNow), accounts.withNewLoginIn(listOf(rentedNow)))
+    }
+
+    @Test
+    fun `sin datos nuevos para entrar no hay a quien avisar`() {
+        val rented = created[0].copy(clientName = "Ana")
+
+        listOf(
+            rented.renewedOn(daysFromToday(5)),
+            rented.copy(email = "Cuenta@Correo.com", pin = "1234"),
+            rented.copy(password = ""),
+            rented.copy(email = ""),
+            rented.copy(id = 999L, password = "nueva")
+        ).forEach { saved ->
+            assertEquals(saved.toString(), emptyList<Account>(), listOf(rented).withNewLoginIn(listOf(saved)))
+        }
+    }
+
     // --- Perfiles que llegan de un respaldo ---
 
     @Test

@@ -102,6 +102,35 @@ fun List<Account>.applyRenewalEdit(
 }
 
 /**
+ * Las demás pantallas a las que les puede tocar también el correo o la contraseña que cambió de
+ * [original] a [edited] en "Editar cuenta": con otro correo, todas las que tenían el anterior; con
+ * solo otra contraseña, los perfiles de la misma cuenta que no la tienen todavía.
+ */
+fun List<Account>.sharingLoginOf(original: Account, edited: Account): List<Account> {
+    val others = filter { it.id != original.id }
+    return when {
+        original.email.isBlank() || edited.email.isBlank() -> emptyList()
+        !original.hasSameEmail(edited) -> others.filter { it.hasSameEmail(original) }
+        edited.newPasswordSince(original) != null && edited.isSameProviderAccount(original) ->
+            others.filter { it.isSameProviderAccount(original) && it.password != edited.password }
+        else -> emptyList()
+    }
+}
+
+/**
+ * De las pantallas [saved], que en esta lista están como eran antes, las que tienen cliente y
+ * quedaron con otro correo u otra contraseña: a esos clientes hay que mandarles los datos nuevos.
+ */
+fun List<Account>.withNewLoginIn(saved: List<Account>): List<Account> {
+    val before = associateBy { it.id }
+    return saved.filter { account ->
+        val old = before[account.id]
+        account.isRented && old != null &&
+            ((account.email.isNotBlank() && !account.hasSameEmail(old)) || account.newPasswordSince(old) != null)
+    }
+}
+
+/**
  * Cómo queda este perfil, que tenía el correo de [original], cuando en "Editar cuenta" se elige
  * pasarlo también al correo de [edited]. Si además cambió la contraseña, la nueva va en los
  * perfiles de la misma cuenta y en los de otra plataforma que tenían la misma; una plataforma con
@@ -164,6 +193,8 @@ fun renewalsToRestore(before: List<Account>, after: List<Account>): List<Account
 /** Identifica la cuenta del proveedor de este perfil; null si no tiene correo. */
 private val Account.providerAccountKey: Pair<String, String>?
     get() = if (email.isBlank()) null else email.trim().lowercase() to platform.trim().lowercase()
+
+private fun Account.hasSameEmail(other: Account): Boolean = email.trim().equals(other.email.trim(), ignoreCase = true)
 
 internal fun Account.isSameProviderAccount(other: Account): Boolean =
     providerAccountKey != null && providerAccountKey == other.providerAccountKey

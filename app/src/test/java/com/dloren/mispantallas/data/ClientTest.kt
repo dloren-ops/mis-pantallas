@@ -143,6 +143,19 @@ class ClientTest {
         assertEquals(emptyList<Account>(), marisol.withClientOf(original, original.copy(password = "nueva")))
     }
 
+    @Test
+    fun `se sabe si la pantalla paso a otro cliente`() {
+        val free = screen(1)
+        val ana = screen(1, name = "Ana", phone = "573001111111")
+
+        assertTrue(ana.hasNewClientSince(free))
+        assertTrue(screen(1, name = "Luis", phone = "573002222222").hasNewClientSince(ana))
+        listOf(ana, screen(1, name = "Ana Ruiz", phone = "+57 300 111 1111"), free).forEach { edited ->
+            assertFalse(edited.toString(), edited.hasNewClientSince(ana))
+        }
+        assertFalse(free.copy(password = "nueva").hasNewClientSince(free))
+    }
+
     // --- Elegir uno conocido ---
 
     private val known = marisol.byClient().map { it.client } + Client("Mario") + Client(phone = "@marisol")

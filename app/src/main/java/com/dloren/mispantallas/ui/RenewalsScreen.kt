@@ -310,7 +310,7 @@ private fun RenewalClientRow(
 
 /** Los días de alquiler que le quedan al cliente: en rojo si ya se le venció o está por vencerse. */
 @Composable
-private fun ClientDaysLabel(account: Account, today: Long) {
+internal fun ClientDaysLabel(account: Account, today: Long) {
     val days = account.remainingDays(today)
     Text(
         text = when {

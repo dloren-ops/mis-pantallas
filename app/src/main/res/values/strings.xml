@@ -40,12 +40,17 @@
     <string name="email_sync_no_client">Sin cliente asignado</string>
     <string name="login_sync_confirm_title">Correo y contraseña cambiados</string>
     <string name="login_sync_confirm_message">Encontramos %1$d pantalla(s) más con el correo anterior. Elegí a cuáles ponerles también el correo %2$s y la contraseña nueva:</string>
+    <string name="password_sync_confirm_title">Contraseña cambiada</string>
+    <string name="password_sync_confirm_message">Esta cuenta tiene %1$d perfil(es) más. Elegí a cuáles ponerles también la contraseña nueva:</string>
     <string name="login_sync_keeps_password">Solo se le cambia el correo: su contraseña es otra.</string>
 
-    <!-- Avisar por WhatsApp a los clientes afectados por un cambio de correo masivo -->
-    <string name="email_notify_title">Avisar a los clientes</string>
-    <string name="email_notify_message">El correo cambió para estas cuentas. Enviales el aviso por WhatsApp:</string>
-    <string name="email_notify_sent">Enviado</string>
+    <!-- Avisar por WhatsApp a los clientes de una cuenta que cambió de correo o de contraseña -->
+    <string name="notify_clients_title">Avisar a los clientes</string>
+    <string name="notify_clients_message">Cambiaron los datos para entrar. Mandale a cada uno los nuevos por WhatsApp:</string>
+    <string name="notify_clients_expired">A estos ya se les venció. Mandales los datos nuevos solo si van a renovar:</string>
+    <string name="notify_client_send">Enviar</string>
+    <string name="notify_client_sent">Enviado</string>
+    <string name="default_login_change_message">¡Hola! 👋 Cambiaron los datos de tu cuenta. Estos son los nuevos:</string>
 
     <!-- Sección proveedor (para diferenciar cuándo le pago al proveedor de cuándo le cobro al cliente) -->
     <string name="field_provider_section">Proveedor</string>
@@ -170,6 +175,9 @@
     <string name="field_whatsapp_header">Encabezado</string>
     <string name="settings_whatsapp_footer_hint">Mensaje final: se agrega al final, después de los datos de la cuenta. Dejalo vacío para no agregar nada.</string>
     <string name="field_whatsapp_footer">Mensaje final</string>
+    <string name="settings_login_change_section">Aviso de datos nuevos</string>
+    <string name="settings_login_change_hint">Encabezado del mensaje que se envía cuando cambia el correo o la contraseña de una cuenta. Después van los datos nuevos y tu mensaje final. Dejalo vacío para usar el mensaje predeterminado.</string>
+    <string name="field_login_change_message">Aviso de datos nuevos</string>
     <string name="settings_renewal_reminder_section">Mensaje de renovación</string>
     <string name="settings_renewal_reminder_hint">Mensaje que se envía al preguntarle a un cliente si desea renovar. Usá {plataforma} y {fecha} para incluir la plataforma y la fecha de vencimiento. Dejalo vacío para usar el mensaje predeterminado.</string>
     <string name="field_renewal_reminder_message">Mensaje de renovación</string>

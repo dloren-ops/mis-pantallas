@@ -46,6 +46,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             initialValue = ""
         )
 
+    val loginChangeMessage: StateFlow<String> = appSettingsPrefs.loginChangeMessage
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ""
+        )
+
     val renewalReminderMessage: StateFlow<String> = appSettingsPrefs.renewalReminderMessage
         .stateIn(
             scope = viewModelScope,
@@ -89,6 +96,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveWhatsappFooter(footer: String) {
         viewModelScope.launch { appSettingsPrefs.saveWhatsappFooter(footer) }
+    }
+
+    fun saveLoginChangeMessage(message: String) {
+        viewModelScope.launch { appSettingsPrefs.saveLoginChangeMessage(message) }
     }
 
     fun saveRenewalReminderMessage(message: String) {

@@ -213,6 +213,7 @@ class MainActivity : ComponentActivity() {
                         RenewalEditScreen(
                             accountId = id,
                             viewModel = viewModel,
+                            settingsViewModel = settingsViewModel,
                             pausedAccountsViewModel = pausedAccountsViewModel,
                             onDone = { navController.popBackStack() },
                             onBack = { navController.popBackStack() },

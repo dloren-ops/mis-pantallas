@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DateRange
@@ -62,9 +61,12 @@ import com.dloren.mispantallas.data.Payment
 import com.dloren.mispantallas.data.byClient
 import com.dloren.mispantallas.data.clientFrom
 import com.dloren.mispantallas.data.completedWith
+import com.dloren.mispantallas.data.hasNewClientSince
 import com.dloren.mispantallas.data.newPasswordSince
+import com.dloren.mispantallas.data.sharingLoginOf
 import com.dloren.mispantallas.data.withClientOf
 import com.dloren.mispantallas.data.withLoginOf
+import com.dloren.mispantallas.data.withNewLoginIn
 import com.dloren.mispantallas.util.DAY_PRESETS
 import com.dloren.mispantallas.util.DateUtils
 import com.dloren.mispantallas.util.WhatsAppHelper
@@ -104,8 +106,9 @@ fun AccountFormScreen(
     var showRenewDialog by remember { mutableStateOf(false) }
     var siblingsToSync by remember { mutableStateOf<List<Account>>(emptyList()) }
     var selectedSiblingIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var accountsToNotify by remember { mutableStateOf<List<Account>>(emptyList()) }
-    var notifiedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    // Pantallas que cambiaron de correo o contraseña, para avisarles a sus clientes.
+    var idsToNotify by rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    var hasNewClient by rememberSaveable { mutableStateOf(false) }
 
     // Estado del formulario.
     var loaded by rememberSaveable(accountId) { mutableStateOf(false) }
@@ -187,16 +190,24 @@ fun AccountFormScreen(
         price = parseAmount(price) ?: 0.0
     ).withClient(buildClient())
 
-    /** Guarda esta pantalla con [others] y, si el cambio es de su cliente, las demás que tiene. */
-    fun saveWith(others: List<Account>, onSaved: () -> Unit) {
+    /**
+     * Guarda esta pantalla con [others] y, si el cambio es de su cliente, las demás que tiene. Si
+     * cambió el correo o la contraseña de alguna, después ofrece avisarles a sus clientes.
+     */
+    fun saveWith(others: List<Account>) {
         val edited = buildAccount()
         if (original == null) {
-            viewModel.save(edited) { onSaved() }
+            viewModel.save(edited) { onDone() }
             return
         }
         val othersById = others.associateBy { it.id }
         val sameClient = allAccounts.map { othersById[it.id] ?: it }.withClientOf(original, edited)
-        viewModel.saveAll((others + sameClient).associateBy { it.id }.values + edited, onSaved)
+        val saved = (others + sameClient).associateBy { it.id }.values + edited
+        val toNotify = allAccounts.withNewLoginIn(saved)
+        hasNewClient = edited.hasNewClientSince(original)
+        viewModel.saveAll(saved) {
+            if (toNotify.isEmpty()) onDone() else idsToNotify = toNotify.mapTo(HashSet()) { it.id }
+        }
     }
 
     Scaffold(
@@ -394,22 +405,12 @@ fun AccountFormScreen(
             if (!isReadOnly) {
                 Button(
                     onClick = {
-                        val newEmail = email.trim()
-                        val oldEmail = original?.email.orEmpty().trim()
-                        val siblings = if (newEmail.isNotBlank() && oldEmail.isNotBlank() &&
-                            !newEmail.equals(oldEmail, ignoreCase = true)
-                        ) {
-                            allAccounts.filter {
-                                it.id != accountId && it.email.equals(oldEmail, ignoreCase = true)
-                            }
-                        } else {
-                            emptyList()
-                        }
+                        val siblings = original?.let { allAccounts.sharingLoginOf(it, buildAccount()) }.orEmpty()
                         if (siblings.isNotEmpty()) {
                             selectedSiblingIds = siblings.map { it.id }.toSet()
                             siblingsToSync = siblings
                         } else {
-                            saveWith(others = emptyList(), onSaved = onDone)
+                            saveWith(others = emptyList())
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -545,6 +546,7 @@ fun AccountFormScreen(
     if (siblingsToSync.isNotEmpty() && original != null) {
         val edited = buildAccount()
         val passwordChanged = edited.newPasswordSince(original) != null
+        val emailChanged = !edited.email.equals(original.email.trim(), ignoreCase = true)
         // Cómo queda cada una si se elige.
         val synced = siblingsToSync.map { it.withLoginOf(original, edited) }
         AlertDialog(
@@ -552,7 +554,11 @@ fun AccountFormScreen(
             title = {
                 Text(
                     stringResource(
-                        if (passwordChanged) R.string.login_sync_confirm_title else R.string.email_sync_confirm_title
+                        when {
+                            !emailChanged -> R.string.password_sync_confirm_title
+                            passwordChanged -> R.string.login_sync_confirm_title
+                            else -> R.string.email_sync_confirm_title
+                        }
                     )
                 )
             },
@@ -565,7 +571,11 @@ fun AccountFormScreen(
                 ) {
                     Text(
                         stringResource(
-                            if (passwordChanged) R.string.login_sync_confirm_message else R.string.email_sync_confirm_message,
+                            when {
+                                !emailChanged -> R.string.password_sync_confirm_message
+                                passwordChanged -> R.string.login_sync_confirm_message
+                                else -> R.string.email_sync_confirm_message
+                            },
                             synced.size,
                             edited.email
                         )
@@ -619,87 +629,29 @@ fun AccountFormScreen(
                 TextButton(onClick = {
                     val selected = synced.filter { selectedSiblingIds.contains(it.id) }
                     siblingsToSync = emptyList()
-                    saveWith(selected) {
-                        val toNotify = (listOf(edited) + selected).filter { it.isRented }
-                        if (toNotify.isNotEmpty()) {
-                            notifiedIds = emptySet()
-                            accountsToNotify = toNotify
-                        } else {
-                            onDone()
-                        }
-                    }
+                    saveWith(selected)
                 }) { Text(stringResource(R.string.email_sync_yes)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     siblingsToSync = emptyList()
-                    saveWith(others = emptyList(), onSaved = onDone)
+                    saveWith(others = emptyList())
                 }) { Text(stringResource(R.string.email_sync_no)) }
             }
         )
     }
 
+    val accountsToNotify = allAccounts.filter { it.id in idsToNotify }
     if (accountsToNotify.isNotEmpty()) {
-        AlertDialog(
-            onDismissRequest = {
-                accountsToNotify = emptyList()
+        NotifyClientsDialog(
+            accounts = accountsToNotify,
+            viewModel = viewModel,
+            settingsViewModel = settingsViewModel,
+            onDismiss = {
+                idsToNotify = emptySet()
                 onDone()
             },
-            title = { Text(stringResource(R.string.email_notify_title)) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.email_notify_message),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    accountsToNotify.forEach { acc ->
-                        val sent = notifiedIds.contains(acc.id)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = acc.client.label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${acc.platform} · ${acc.profileName.ifBlank { "-" }}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (sent) {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = stringResource(R.string.email_notify_sent),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            } else {
-                                TextButton(onClick = {
-                                    WhatsAppHelper.sendToWhatsApp(context, acc, whatsappMessage, whatsappFooter)
-                                    notifiedIds = notifiedIds + acc.id
-                                }) {
-                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
-                                    Text(text = "  " + stringResource(R.string.send_whatsapp))
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    accountsToNotify = emptyList()
-                    onDone()
-                }) { Text(stringResource(R.string.close)) }
-            }
+            newClientIds = if (hasNewClient) setOf(accountId) else emptySet()
         )
     }
 

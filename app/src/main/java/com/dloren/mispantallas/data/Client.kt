@@ -51,6 +51,9 @@ internal fun Client.isSameAs(other: Client): Boolean = when {
     else -> isBlank && other.isBlank
 }
 
+/** Si la pantalla, que estaba como [old], pasó a un cliente que no la tenía. */
+fun Account.hasNewClientSince(old: Account): Boolean = isRented && !client.isSameAs(old.client)
+
 /**
  * Las demás pantallas del cliente de [original] que también cambian al guardar [edited] en su
  * lugar. Con otro nombre y el mismo WhatsApp, o si se le agrega el WhatsApp que le faltaba, sigue
