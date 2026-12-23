@@ -55,7 +55,8 @@ object NotificationHelper {
         val text = if (accounts.size == 1) {
             val account = accounts.first()
             val platform = account.platform.ifBlank { context.getString(R.string.notification_generic_platform) }
-            context.getString(R.string.notification_single_body, platform, account.clientPhone)
+            val owner = account.clientPhone.ifBlank { account.email }
+            context.getString(R.string.notification_single_body, platform, owner)
         } else {
             context.getString(R.string.notification_multiple_body, accounts.size)
         }

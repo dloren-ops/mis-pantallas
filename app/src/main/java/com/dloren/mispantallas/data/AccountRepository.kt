@@ -12,12 +12,15 @@ class AccountRepository(private val dao: AccountDao) {
         return if (account.id == 0L) {
             dao.insert(account)
         } else {
-            dao.update(account)
+            updateAll(listOf(account))
             account.id
         }
     }
 
-    suspend fun delete(account: Account) = dao.delete(account)
+    /** Guarda juntos los cambios de varias cuentas ya existentes. */
+    suspend fun updateAll(accounts: List<Account>) = dao.updateKeepingRenewals(accounts)
 
-    suspend fun deleteAll(accounts: List<Account>) = dao.deleteAll(accounts)
+    suspend fun delete(account: Account) = deleteAll(listOf(account))
+
+    suspend fun deleteAll(accounts: List<Account>) = dao.deleteKeepingRenewals(accounts)
 }

@@ -116,6 +116,7 @@
     <!-- Crear perfiles en bloque / pantalla Nuevas -->
     <string name="create_profiles">Crear perfiles</string>
     <string name="create_profiles_title">Crear perfiles nuevos</string>
+    <string name="create_profiles_renew_hint">Opcional, de 1 a 30 días contando desde hoy. En Renovaciones aparece una sola vez, no una por perfil.</string>
     <string name="profile_count_label">Cantidad de perfiles</string>
     <string name="new_profiles_title">Nuevas</string>
     <string name="no_new_profiles">No tenés perfiles nuevos pendientes de enviar.</string>
@@ -142,7 +143,14 @@
     <!-- Renovaciones -->
     <string name="renewals_title">Renovaciones</string>
     <string name="no_renewals">No tenés pantallas activas para renovar.</string>
+    <string name="renewal_clients">Clientes con esta cuenta</string>
+    <string name="renewal_no_clients">Todavía ningún cliente tiene esta cuenta.</string>
     <string name="renewal_edit_title">Editar renovación</string>
+    <string name="renewal_edit_shared_hint">El correo y la contraseña se cambian en los %1$d perfiles de esta cuenta.</string>
+    <string name="renewal_others_title">Otra fecha en la misma cuenta</string>
+    <string name="renewal_others_message">En esta cuenta hay %1$d perfil(es) más con otra fecha de renovación con el proveedor. ¿Este cambio vale para toda la cuenta?</string>
+    <string name="renewal_others_yes">Sí, para toda la cuenta</string>
+    <string name="renewal_others_no">No, dejarlos como están</string>
     <string name="renewal_delete_confirm_title">Eliminar cuenta del proveedor</string>
     <string name="renewal_delete_confirm_message">Esto elimina esta cuenta y todas las pantallas de "Mis Pantallas" que usen el mismo correo. No se puede deshacer. ¿Continuar?</string>
     <string name="renewal_pause_action">Pasar a cuentas en pausa</string>
