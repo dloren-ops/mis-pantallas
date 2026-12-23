@@ -60,6 +60,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             initialValue = DEFAULT_REMINDER_DAYS
         )
 
+    /** Plataformas que el usuario agregó a la lista del selector. */
+    val savedPlatforms: StateFlow<List<String>> = appSettingsPrefs.savedPlatforms
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
     fun saveNames(names: List<String>) {
         viewModelScope.launch { prefs.saveNames(names) }
     }
@@ -82,6 +90,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveReminderDays(days: Int) {
         viewModelScope.launch { appSettingsPrefs.saveReminderDays(days) }
+    }
+
+    fun savePlatform(name: String) {
+        viewModelScope.launch { appSettingsPrefs.savePlatform(name) }
+    }
+
+    fun removePlatform(name: String) {
+        viewModelScope.launch { appSettingsPrefs.removePlatform(name) }
     }
 
     companion object {

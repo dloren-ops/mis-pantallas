@@ -6,6 +6,9 @@ import com.dloren.mispantallas.util.DateUtils
 import com.dloren.mispantallas.util.DateUtils.toStartOfDayMillis
 import java.time.temporal.ChronoUnit
 
+/** Con estos días o menos, un alquiler que todavía no venció está "por vencer". */
+const val DUE_SOON_DAYS = 3L
+
 /**
  * Representa una cuenta / pantalla de streaming en alquiler.
  *
@@ -54,6 +57,9 @@ data class Account(
     /** true si la fecha local de hoy ya alcanzó el día de vencimiento. */
     fun isExpired(now: Long = System.currentTimeMillis()): Boolean = remainingDays(now) <= 0
 
+    /** true si el alquiler todavía no venció pero le quedan [DUE_SOON_DAYS] días o menos. */
+    fun isDueSoon(now: Long = System.currentTimeMillis()): Boolean = remainingDays(now) in 1..DUE_SOON_DAYS
+
     /** Primer día (fecha local) en que toca renovar con el proveedor, si aplica. */
     private val providerEndLocalDate
         get() = DateUtils.toLocalDate(if (providerStartMillis > 0) providerStartMillis else startDateMillis)
@@ -72,4 +78,17 @@ data class Account(
         if (renewEveryDays <= 0) return null
         return ChronoUnit.DAYS.between(DateUtils.toLocalDate(now), providerEndLocalDate)
     }
+}
+
+/**
+ * Por orden de creación, de las más nuevas a las más viejas. Los perfiles de una cuenta que se
+ * crearon juntos quedan en su orden (1, 2, 3...).
+ */
+fun List<Account>.newestFirst(): List<Account> {
+    val batches = mutableListOf<MutableList<Account>>()
+    sortedBy { it.id }.forEach { account ->
+        val batch = batches.lastOrNull()?.takeIf { it.last().isSameProviderAccount(account) }
+        if (batch != null) batch += account else batches += mutableListOf(account)
+    }
+    return batches.asReversed().flatten()
 }

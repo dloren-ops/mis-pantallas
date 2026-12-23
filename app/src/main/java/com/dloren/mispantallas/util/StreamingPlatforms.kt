@@ -20,6 +20,13 @@ val STREAMING_PLATFORMS = listOf(
 )
 
 /**
+ * Cómo se llama [name] en la lista de plataformas (las de [STREAMING_PLATFORMS] más las
+ * [saved] por el usuario), sin importar las mayúsculas, o null si todavía no está.
+ */
+fun findListedPlatform(name: String, saved: List<String>): String? =
+    (STREAMING_PLATFORMS.map { it.name } + saved).firstOrNull { it.equals(name.trim(), ignoreCase = true) }
+
+/**
  * Color para mostrar junto a una plataforma en la lista de cuentas: usa el de
  * [STREAMING_PLATFORMS] si coincide, o uno generado a partir del nombre para que
  * cualquier otra plataforma ("Otra", o texto libre de un respaldo importado) también

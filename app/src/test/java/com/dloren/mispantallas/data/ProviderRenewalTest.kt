@@ -60,6 +60,52 @@ class ProviderRenewalTest {
         assertEquals(30L, sold.remainingDays(now = daysFromToday(10)))
     }
 
+    // --- Días que le faltan a cada cliente ---
+
+    @Test
+    fun `cada cliente cuenta desde el dia en que se le alquilo`() {
+        val profiles = created.take(4)
+        val account = listOf(
+            profiles[0].copy(clientPhone = "Ana", startDateMillis = today),
+            profiles[1].copy(clientPhone = "Luis", startDateMillis = daysFromToday(2)),
+            profiles[2].copy(clientPhone = "Sara", startDateMillis = daysFromToday(2), durationDays = 15),
+            profiles[3]
+        )
+        val now = daysFromToday(14)
+        val renewal = account.providerRenewals().single()
+
+        assertEquals(listOf(16L, 18L, 3L), renewal.rented.map { it.remainingDays(now) })
+        assertEquals(16L, renewal.carrier.providerRemainingDays(now))
+        assertEquals(1, renewal.dueSoonClients(now))
+        assertEquals(0, renewal.expiredClients(now))
+    }
+
+    @Test
+    fun `avisa cuantos clientes estan vencidos y cuantos por vencer`() {
+        val account = listOf(-5L, 0L, 1L, 2L, 3L, 4L, 30L).mapIndexed { index, daysLeft ->
+            created.first().copy(
+                id = index + 1L,
+                clientPhone = "cliente $index",
+                startDateMillis = daysFromToday(daysLeft - 30)
+            )
+        }
+        val renewal = account.providerRenewals().single()
+
+        assertEquals(2, renewal.expiredClients(today))
+        assertEquals(3, renewal.dueSoonClients(today))
+    }
+
+    @Test
+    fun `quien tiene toda la cuenta es un solo cliente en el aviso`() {
+        val renewal = created.take(4)
+            .map { it.copy(clientPhone = "Ana", startDateMillis = daysFromToday(-28)) }
+            .providerRenewals()
+            .single()
+
+        assertEquals(4, renewal.rented.size)
+        assertEquals(1, renewal.dueSoonClients(today))
+    }
+
     // --- Lista de Renovaciones ---
 
     @Test

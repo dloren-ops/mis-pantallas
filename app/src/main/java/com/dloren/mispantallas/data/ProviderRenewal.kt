@@ -10,7 +10,18 @@ package com.dloren.mispantallas.data
  * Una cuenta en Renovaciones: [carrier] es el perfil que lleva la renovación y [rented] son
  * todos los perfiles de la cuenta que ya tienen cliente.
  */
-data class ProviderRenewal(val carrier: Account, val rented: List<Account>)
+data class ProviderRenewal(val carrier: Account, val rented: List<Account>) {
+
+    /** Cuántos clientes tienen vencido el alquiler de algún perfil de la cuenta. */
+    fun expiredClients(now: Long = System.currentTimeMillis()): Int = countClients { it.isExpired(now) }
+
+    /** Cuántos clientes tienen por vencer el alquiler de algún perfil de la cuenta. */
+    fun dueSoonClients(now: Long = System.currentTimeMillis()): Int = countClients { it.isDueSoon(now) }
+
+    /** Quien tiene varios perfiles de la cuenta es un solo cliente. */
+    private fun countClients(condition: (Account) -> Boolean): Int =
+        rented.filter(condition).distinctBy { it.clientPhone }.size
+}
 
 /**
  * Las cuentas que hay que renovar con el proveedor, de la más próxima a vencer a la última.
@@ -125,7 +136,7 @@ fun renewalsToRestore(before: List<Account>, after: List<Account>): List<Account
 private val Account.providerAccountKey: Pair<String, String>?
     get() = if (email.isBlank()) null else email.trim().lowercase() to platform.trim().lowercase()
 
-private fun Account.isSameProviderAccount(other: Account): Boolean =
+internal fun Account.isSameProviderAccount(other: Account): Boolean =
     providerAccountKey != null && providerAccountKey == other.providerAccountKey
 
 private fun Account.hasSameRenewal(other: Account): Boolean {

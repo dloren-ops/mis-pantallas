@@ -120,6 +120,10 @@ fun AccountFormScreen(
     // tal cual si la cuenta vino de un respaldo importado (no reiniciarlos al guardar).
     var status by rememberSaveable(accountId) { mutableStateOf(prefill?.status ?: "SOLD") }
     var soldDateMillis by rememberSaveable(accountId) { mutableStateOf(prefill?.soldDateMillis ?: 0L) }
+    // Un perfil que no tenía cliente empieza a contar el día en que se le pone uno, igual que
+    // desde "Nuevas". Aquí queda la fecha que tenía sin cliente; 0 si ya tenía uno o si la
+    // fecha se eligió a mano, que entonces no se toca.
+    var startDateWithoutClient by rememberSaveable(accountId) { mutableStateOf(0L) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showProviderDatePicker by remember { mutableStateOf(false) }
 
@@ -141,6 +145,7 @@ fun AccountFormScreen(
                 providerStartMillis = acc.providerStartMillis
                 status = acc.status
                 soldDateMillis = acc.soldDateMillis
+                startDateWithoutClient = if (acc.clientPhone.isBlank()) acc.startDateMillis else 0L
             }
             loaded = true
         }
@@ -195,6 +200,7 @@ fun AccountFormScreen(
             PlatformSelector(
                 platform = platform,
                 onPlatformChange = { platform = it },
+                settingsViewModel = settingsViewModel,
                 enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -234,7 +240,18 @@ fun AccountFormScreen(
             )
             OutlinedTextField(
                 value = clientPhone,
-                onValueChange = { clientPhone = it },
+                onValueChange = { new ->
+                    if (startDateWithoutClient > 0L && new.isBlank() != clientPhone.isBlank()) {
+                        if (new.isBlank()) {
+                            startDate = startDateWithoutClient
+                        } else {
+                            // Lo que falta con el proveedor no cambia: si seguía esta fecha, se queda en ella.
+                            if (providerStartMillis == 0L && renewEveryDaysText.isNotEmpty()) providerStartMillis = startDate
+                            startDate = DateUtils.nowStartOfDayMillis()
+                        }
+                    }
+                    clientPhone = new
+                },
                 label = { Text(stringResource(R.string.field_client_phone)) },
                 singleLine = true,
                 readOnly = isReadOnly,
@@ -423,7 +440,10 @@ fun AccountFormScreen(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { startDate = DateUtils.fromPickerMillis(it) }
+                    pickerState.selectedDateMillis?.let {
+                        startDate = DateUtils.fromPickerMillis(it)
+                        startDateWithoutClient = 0L
+                    }
                     showDatePicker = false
                 }) { Text(stringResource(R.string.save)) }
             },
