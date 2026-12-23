@@ -169,6 +169,7 @@ class MainActivity : ComponentActivity() {
                             },
                             isReadOnly = isReadOnly,
                             isAdmin = isAdmin,
+                            licenseExpiresAtMillis = (licenseState as? LicenseState.Client)?.expiresAtMillis,
                             onOpenAdmin = { navController.navigate(Routes.ADMIN) },
                             onOpenNewProfiles = { navController.navigate(Routes.NEW_PROFILES) },
                             onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -269,6 +270,7 @@ class MainActivity : ComponentActivity() {
                     composable(Routes.SETTINGS) {
                         SettingsScreen(
                             onBack = { navController.popBackStack() },
+                            licenseExpiresAtMillis = (licenseState as? LicenseState.Client)?.expiresAtMillis,
                             appUpdateViewModel = appUpdateViewModel,
                             onOpenProfileDefaults = { navController.navigate(Routes.PROFILE_DEFAULTS) },
                             onOpenWhatsappMessage = { navController.navigate(Routes.WHATSAPP_MESSAGE) },

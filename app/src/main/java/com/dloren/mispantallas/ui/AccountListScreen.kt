@@ -93,6 +93,7 @@ fun AccountListScreen(
     onAccountClick: (Long) -> Unit,
     isReadOnly: Boolean = false,
     isAdmin: Boolean = false,
+    licenseExpiresAtMillis: Long? = null,
     onOpenAdmin: () -> Unit = {},
     onOpenNewProfiles: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -216,6 +217,8 @@ fun AccountListScreen(
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
             if (isReadOnly) {
                 ReadOnlyBanner()
+            } else if (licenseExpiresAtMillis != null) {
+                LicenseEndingBanner(licenseExpiresAtMillis)
             }
             OutlinedTextField(
                 value = searchQuery,

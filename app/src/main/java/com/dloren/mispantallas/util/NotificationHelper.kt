@@ -20,11 +20,13 @@ import com.dloren.mispantallas.data.Account
  * Notificaciones locales de lo que está por vencer o ya venció. Lo de los clientes y lo del
  * proveedor van en avisos separados porque se ven en pantallas distintas: en Renovaciones no salen
  * los clientes de las cuentas sin días de proveedor, ni en Mis Pantallas las cuentas sin clientes.
+ * Aparte va el de la licencia del revendedor.
  */
 object NotificationHelper {
     private const val CHANNEL_ID = "renewals"
     private const val RENTALS_NOTIFICATION_ID = 1001
     private const val PROVIDERS_NOTIFICATION_ID = 1002
+    private const val LICENSE_NOTIFICATION_ID = 1003
 
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -59,6 +61,24 @@ object NotificationHelper {
         owner = { it.email.ifBlank { it.client.label } }
     )
 
+    /**
+     * La licencia del revendedor, que vence en [expiresAtMillis]; null si no hay que avisar. Al
+     * tocarlo se abre Mis Pantallas, donde está el mismo aviso con la fecha.
+     */
+    fun notifyLicense(context: Context, expiresAtMillis: Long?) {
+        if (expiresAtMillis == null) {
+            NotificationManagerCompat.from(context).cancel(LICENSE_NOTIFICATION_ID)
+            return
+        }
+        post(
+            context = context,
+            id = LICENSE_NOTIFICATION_ID,
+            openExtra = MainActivity.EXTRA_OPEN_RENTALS,
+            title = licenseEndingText(context, expiresAtMillis),
+            text = context.getString(R.string.notification_license_body)
+        )
+    }
+
     private fun notifyDue(
         context: Context,
         id: Int,
@@ -73,6 +93,17 @@ object NotificationHelper {
             NotificationManagerCompat.from(context).cancel(id)
             return
         }
+        val text = if (accounts.size == 1) {
+            val account = accounts.first()
+            val platform = account.platform.ifBlank { context.getString(R.string.notification_generic_platform) }
+            context.getString(R.string.notification_single_body, platform, owner(account))
+        } else {
+            context.getString(multipleBody, accounts.size)
+        }
+        post(context, id, openExtra, context.getString(title), text)
+    }
+
+    private fun post(context: Context, id: Int, openExtra: String, title: String, text: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED
@@ -94,17 +125,9 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val text = if (accounts.size == 1) {
-            val account = accounts.first()
-            val platform = account.platform.ifBlank { context.getString(R.string.notification_generic_platform) }
-            context.getString(R.string.notification_single_body, platform, owner(account))
-        } else {
-            context.getString(multipleBody, accounts.size)
-        }
-
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(title))
+            .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)

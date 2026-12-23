@@ -5,13 +5,18 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.dloren.mispantallas.data.AppDatabase
 import com.dloren.mispantallas.data.AppSettingsPreferences
+import com.dloren.mispantallas.data.LicensePreferences
+import com.dloren.mispantallas.data.LicenseRepository
+import com.dloren.mispantallas.data.licenseEndingAt
 import com.dloren.mispantallas.data.providerRenewals
 import com.dloren.mispantallas.util.NotificationHelper
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Revisa una vez al día las pantallas alquiladas y las renovaciones con el proveedor, y avisa
- * si alguna vence pronto o ya venció.
+ * si alguna vence pronto o ya venció. Al revendedor también le avisa si le vence la licencia.
  */
 class RenewalReminderWorker(
     appContext: Context,
@@ -28,6 +33,25 @@ class RenewalReminderWorker(
             .filter { (it.providerRemainingDays() ?: Long.MAX_VALUE) <= thresholdDays }
         NotificationHelper.notifyRentals(applicationContext, rentalsDue)
         NotificationHelper.notifyProviders(applicationContext, providersDue)
+        // Al final, porque puede esperar a internet.
+        NotificationHelper.notifyLicense(applicationContext, findLicenseEnding())
         return Result.success()
+    }
+
+    /** Cuándo vence la licencia si está por vencer. El administrador no tiene. */
+    private suspend fun findLicenseEnding(): Long? {
+        if (FirebaseAuth.getInstance().currentUser != null) return null
+        val prefs = LicensePreferences(applicationContext)
+        val code = prefs.readCachedCode() ?: return null
+        return licenseEndingAt(prefs.readCachedExpiresAt() ?: 0L, prefs.deviceId) {
+            runCatching {
+                withTimeoutOrNull(LICENSE_TIMEOUT_MILLIS) { LicenseRepository().fetchByCode(code) }
+            }.getOrNull()
+        }
+    }
+
+    private companion object {
+        /** Cuánto se espera a internet para saber si la licencia ya se renovó. */
+        const val LICENSE_TIMEOUT_MILLIS = 15_000L
     }
 }

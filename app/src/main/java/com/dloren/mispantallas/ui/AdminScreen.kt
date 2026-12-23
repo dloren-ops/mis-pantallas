@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.ClientLicense
+import com.dloren.mispantallas.data.expiryAfter
 import com.dloren.mispantallas.util.MONTH_PRESETS
 import com.dloren.mispantallas.util.WhatsAppHelper
 import java.text.SimpleDateFormat
@@ -64,6 +65,9 @@ fun AdminScreen(viewModel: LicenseViewModel, onBack: () -> Unit) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var generatedCode by remember { mutableStateOf<ClientLicense?>(null) }
     var sessionToClose by remember { mutableStateOf<ClientLicense?>(null) }
+    // A quién y cuántos meses se le van a sumar, si se confirma.
+    var extension by remember { mutableStateOf<Pair<ClientLicense, Int>?>(null) }
+    val extendingCodes by viewModel.extendingCodes.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { viewModel.refreshClients() }
 
@@ -112,7 +116,8 @@ fun AdminScreen(viewModel: LicenseViewModel, onBack: () -> Unit) {
                 items(clients, key = { it.code }) { client ->
                     ClientCard(
                         client = client,
-                        onExtend = { months -> viewModel.extendClient(client.code, months) },
+                        isExtending = client.code in extendingCodes,
+                        onExtend = { months -> extension = client to months },
                         onCloseSession = { sessionToClose = client }
                     )
                 }
@@ -127,6 +132,18 @@ fun AdminScreen(viewModel: LicenseViewModel, onBack: () -> Unit) {
                 viewModel.createClient(name, phone) { license -> generatedCode = license }
                 showCreateDialog = false
             }
+        )
+    }
+
+    extension?.let { (client, months) ->
+        ExtendLicenseDialog(
+            client = client,
+            months = months,
+            onConfirm = {
+                extension = null
+                viewModel.extendClient(client.code, months)
+            },
+            onDismiss = { extension = null }
         )
     }
 
@@ -204,6 +221,7 @@ fun AdminScreen(viewModel: LicenseViewModel, onBack: () -> Unit) {
 @Composable
 private fun ClientCard(
     client: ClientLicense,
+    isExtending: Boolean,
     onExtend: (Int) -> Unit,
     onCloseSession: () -> Unit
 ) {
@@ -231,6 +249,13 @@ private fun ClientCard(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            if (isExtending) {
+                Text(
+                    text = stringResource(R.string.admin_extending),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             if (client.boundDeviceId.isNotBlank()) {
                 Text(
                     text = stringResource(R.string.admin_client_device_bound),
@@ -242,7 +267,7 @@ private fun ClientCard(
                 modifier = Modifier.padding(top = 8.dp)
             ) {
                 MONTH_PRESETS.forEach { (months, label) ->
-                    OutlinedButton(onClick = { onExtend(months) }) {
+                    OutlinedButton(onClick = { onExtend(months) }, enabled = !isExtending) {
                         Text(label)
                     }
                 }
@@ -257,6 +282,54 @@ private fun ClientCard(
             }
         }
     }
+}
+
+/** Pregunta antes de sumar tiempo a una licencia: desde la app no hay cómo quitarlo después. */
+@Composable
+private fun ExtendLicenseDialog(
+    client: ClientLicense,
+    months: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
+    val duration = MONTH_PRESETS.first { it.first == months }.second
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(stringResource(R.string.admin_extend_title, duration, client.name.ifBlank { client.code }))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    when {
+                        client.expiresAtMillis == 0L -> stringResource(R.string.admin_extend_not_active)
+                        client.isExpired() -> stringResource(
+                            R.string.admin_extend_expired,
+                            dateFormat.format(Date(client.expiresAtMillis))
+                        )
+                        else -> stringResource(
+                            R.string.admin_extend_current,
+                            dateFormat.format(Date(client.expiresAtMillis))
+                        )
+                    }
+                )
+                Text(
+                    text = stringResource(
+                        R.string.admin_extend_result,
+                        dateFormat.format(Date(client.expiryAfter(months)))
+                    ),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.admin_extend_confirm, duration)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
 }
 
 @Composable

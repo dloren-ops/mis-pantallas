@@ -114,6 +114,14 @@
     <string name="license_invalid_code">Código inválido. Verificá con el administrador.</string>
     <string name="license_code_in_use">Este código ya está activado en otro dispositivo.</string>
     <string name="license_readonly_banner">Licencia vencida. Modo solo lectura: contactá al administrador para renovar.</string>
+    <string name="license_title">Tu licencia</string>
+    <string name="license_expires_on">Vence el %1$s</string>
+    <string name="license_expired_on">Venció el %1$s. Contactá al administrador para renovarla.</string>
+    <string name="license_not_active">Todavía no está activada. Contactá al administrador.</string>
+    <string name="license_ends_today">Tu licencia vence hoy</string>
+    <string name="license_ends_tomorrow">Tu licencia vence mañana</string>
+    <string name="license_ends_in_days">Tu licencia vence en %1$d días</string>
+    <string name="license_ending_banner">%1$s (%2$s). Contactá al administrador para renovarla.</string>
     <string name="license_am_admin">¿Sos el administrador?</string>
     <string name="admin_login_email">Correo</string>
     <string name="admin_login_password">Contraseña</string>
@@ -130,6 +138,13 @@
     <string name="admin_no_clients">Todavía no activaste ningún cliente.</string>
     <string name="admin_client_expires">Vence: %1$s</string>
     <string name="admin_client_never_activated">Sin activar</string>
+    <string name="admin_extend_title">¿Sumar %1$s a %2$s?</string>
+    <string name="admin_extend_current">Ahora vence el %1$s.</string>
+    <string name="admin_extend_expired">Venció el %1$s: el tiempo cuenta desde hoy.</string>
+    <string name="admin_extend_not_active">Todavía no está activado: el tiempo cuenta desde hoy.</string>
+    <string name="admin_extend_result">Va a quedar hasta el %1$s.</string>
+    <string name="admin_extend_confirm">Sumar %1$s</string>
+    <string name="admin_extending">Guardando…</string>
     <string name="admin_client_device_bound">Vinculado a un dispositivo</string>
     <string name="admin_close_session">Cerrar sesión</string>
     <string name="admin_close_session_confirm">¿Cerrar la sesión de %1$s? Su app volverá a pedir el código y podrá usarlo en otro dispositivo.</string>
@@ -218,6 +233,7 @@
     <string name="notification_single_body">%1$s (%2$s) necesita renovación</string>
     <string name="notification_multiple_body">%1$d pantallas están por vencer o ya vencieron</string>
     <string name="notification_providers_multiple_body">%1$d cuentas están por vencer o ya vencieron</string>
+    <string name="notification_license_body">Contactá al administrador para renovarla.</string>
     <string name="notification_generic_platform">Cuenta</string>
 
     <!-- Clientes -->
