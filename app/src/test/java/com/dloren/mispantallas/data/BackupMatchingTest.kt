@@ -22,9 +22,8 @@ class BackupMatchingTest {
         password = "clave",
         profileName = profile,
         pin = "1234",
-        clientPhone = client,
         startDateMillis = 100 * day
-    )
+    ).withClient(clientFrom(name = "", phone = client))
 
     private val backup = listOf(
         screen(1, "Perfil 1", client = "573001111111"),
@@ -64,9 +63,28 @@ class BackupMatchingTest {
 
     @Test
     fun `una que cambio de cliente o quedo libre sigue siendo la misma`() {
-        val changed = listOf(phone[0].copy(clientPhone = "Sara"), phone[1].copy(clientPhone = "")) + phone.drop(2)
+        val changed = listOf(phone[0].copy(clientName = "Sara"), phone[1].copy(clientName = "")) + phone.drop(2)
 
         assertTrue(backup.missingFrom(changed).isEmpty())
+    }
+
+    @Test
+    fun `una de un respaldo viejo se reconoce aunque ya se le haya puesto nombre o numero al cliente`() {
+        val named = listOf(
+            phone[0].withClient(Client("Marta", "+57 300 111 1111")),
+            phone[1].withClient(Client("Ana", "573002222222"))
+        ) + phone.drop(2)
+
+        assertTrue(backup.missingFrom(named).isEmpty())
+        // También si además cambió el nombre del perfil.
+        assertTrue(backup.missingFrom(named.map { it.copy(profileName = "Otro") }).isEmpty())
+    }
+
+    @Test
+    fun `dos perfiles iguales de clientes distintos no se confunden`() {
+        val saved = listOf(screen(1, "", client = "573001111111"), screen(2, "", client = "573002222222"))
+
+        assertEquals(listOf(saved[1]), saved.missingFrom(listOf(saved[0].copy(id = 50))))
     }
 
     @Test
@@ -78,7 +96,7 @@ class BackupMatchingTest {
 
     @Test
     fun `un perfil libre que ya se alquilo con otro nombre no se vuelve a ofrecer`() {
-        val sold = phone.map { if (it.id == 53L) it.copy(profileName = "Pedro", clientPhone = "Pedro") else it }
+        val sold = phone.map { if (it.id == 53L) it.copy(profileName = "Pedro", clientName = "Pedro") else it }
 
         assertTrue(backup.missingFrom(sold).isEmpty())
     }

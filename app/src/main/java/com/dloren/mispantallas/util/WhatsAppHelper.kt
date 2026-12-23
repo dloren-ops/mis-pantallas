@@ -186,6 +186,10 @@ object WhatsAppHelper {
         return if (significant.length >= MIN_PHONE_DIGITS) significant else ""
     }
 
+    /** true si con [raw] se puede abrir el chat directo: es un número o un @usuario. */
+    internal fun isContact(raw: String): Boolean =
+        extractPhoneDigits(raw).isNotEmpty() || extractUsername(raw).isNotEmpty()
+
     /** Formato de un nombre de usuario de WhatsApp: letras, números, "." y "_". */
     private val WHATSAPP_USERNAME = Regex("[A-Za-z0-9._]{3,35}")
 

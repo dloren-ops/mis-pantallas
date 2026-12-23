@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Account::class, SavedCredential::class, Payment::class, PausedAccount::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -87,6 +87,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Separa el nombre del cliente de su WhatsApp: hasta aquí había una sola casilla para los
+         * dos. Los nombres pasan a su columna; los números y los @usuario se quedan donde están.
+         */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE accounts ADD COLUMN clientName TEXT NOT NULL DEFAULT ''")
+                val clients = db.query("SELECT id, clientPhone FROM accounts").use { cursor ->
+                    buildMap {
+                        while (cursor.moveToNext()) {
+                            put(cursor.getLong(0), clientFrom(name = "", phone = cursor.getString(1)))
+                        }
+                    }
+                }
+                clients.forEach { (id, client) ->
+                    db.execSQL(
+                        "UPDATE accounts SET clientName = ?, clientPhone = ? WHERE id = ?",
+                        arrayOf(client.name, client.phone, id)
+                    )
+                }
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -94,7 +117,14 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "mis_pantallas.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
+                    )
                     .build().also { INSTANCE = it }
             }
         }

@@ -24,13 +24,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
+import com.dloren.mispantallas.data.Client
+import com.dloren.mispantallas.data.byClient
 import com.dloren.mispantallas.data.newestFirst
 import com.dloren.mispantallas.util.WhatsAppHelper
 
 /**
- * Perfiles generados en bloque que todavía no se asignaron a ningún cliente
- * (sin WhatsApp cargado), listos para editar y enviar. Las cuentas recién creadas
- * salen arriba.
+ * Perfiles generados en bloque que todavía no se asignaron a ningún cliente,
+ * listos para editar y enviar. Las cuentas recién creadas salen arriba.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,7 +43,8 @@ fun NewProfilesScreen(
     isReadOnly: Boolean = false
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
-    val newAccounts = remember(accounts) { accounts.newestFirst().filter { it.clientPhone.isBlank() } }
+    val newAccounts = remember(accounts) { accounts.newestFirst().filter { !it.isRented } }
+    val knownClients = remember(accounts) { accounts.byClient().map { it.client } }
     var selectedPlatform by remember { mutableStateOf<String?>(null) }
     val filteredAccounts = remember(newAccounts, selectedPlatform) {
         if (selectedPlatform == null) newAccounts else newAccounts.filter { it.platform == selectedPlatform }
@@ -89,17 +91,18 @@ fun NewProfilesScreen(
                 isReadOnly = isReadOnly,
                 onAccountClick = onAccountClick,
                 onSend = { account -> WhatsAppHelper.sendToWhatsApp(context, account, whatsappMessage, whatsappFooter) },
-                onAssignPhoneAndSend = { account, phone ->
-                    val updated = account.rentedTo(phone)
+                onAssignClientAndSend = { account, client ->
+                    val updated = account.rentedTo(client)
                     viewModel.save(updated) { WhatsAppHelper.sendToWhatsApp(context, updated, whatsappMessage, whatsappFooter) }
                 },
                 allowStatusToggle = true,
-                onMarkAsRented = { account, phone -> viewModel.save(account.rentedTo(phone)) },
-                onMarkAsNew = { account -> viewModel.save(account.copy(clientPhone = "")) },
-                onSendSelected = if (isReadOnly) null else { selected, phone ->
-                    val updated = selected.map { it.rentedTo(phone) }
+                onMarkAsRented = { account, client -> viewModel.save(account.rentedTo(client)) },
+                onMarkAsNew = { account -> viewModel.save(account.withClient(Client())) },
+                knownClients = knownClients,
+                onSendSelected = if (isReadOnly) null else { selected, client ->
+                    val updated = selected.map { it.rentedTo(client) }
                     viewModel.saveAll(updated) {
-                        WhatsAppHelper.sendMultipleToWhatsApp(context, updated, phone, whatsappMessage, whatsappFooter)
+                        WhatsAppHelper.sendMultipleToWhatsApp(context, updated, client.phone, whatsappMessage, whatsappFooter)
                     }
                 },
                 emptyMessage = stringResource(R.string.no_new_profiles)

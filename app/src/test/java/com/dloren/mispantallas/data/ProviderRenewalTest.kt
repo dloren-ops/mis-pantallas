@@ -64,11 +64,11 @@ class ProviderRenewalTest {
     fun `alquilar un perfil sin fecha del proveedor no le reinicia los dias`() {
         val profile = created[1].copy(renewEveryDays = 30, providerStartMillis = 0L, startDateMillis = daysFromToday(-20))
 
-        val sold = profile.rentedTo("573001234567", startMillis = today)
+        val sold = profile.rentedTo(Client("Ana", "573001234567"), startMillis = today)
 
         assertEquals(10L, profile.providerRemainingDays(now = today))
         assertEquals(10L, sold.providerRemainingDays(now = today))
-        assertEquals("573001234567" to 30L, sold.clientPhone to sold.remainingDays(now = today))
+        assertEquals(Client("Ana", "573001234567") to 30L, sold.client to sold.remainingDays(now = today))
     }
 
     @Test
@@ -76,8 +76,8 @@ class ProviderRenewalTest {
         val carrier = created[0].copy(startDateMillis = daysFromToday(-20)).renewedOn(daysFromToday(-5))
         val other = created[1].copy(startDateMillis = daysFromToday(-20))
 
-        assertEquals(daysFromToday(-5), carrier.rentedTo("Ana", startMillis = today).providerStartMillis)
-        assertEquals(0L, other.rentedTo("Ana", startMillis = today).providerStartMillis)
+        assertEquals(daysFromToday(-5), carrier.rentedTo(Client("Ana"), startMillis = today).providerStartMillis)
+        assertEquals(0L, other.rentedTo(Client("Ana"), startMillis = today).providerStartMillis)
     }
 
     // --- Días que le faltan a cada cliente ---
@@ -86,9 +86,9 @@ class ProviderRenewalTest {
     fun `cada cliente cuenta desde el dia en que se le alquilo`() {
         val profiles = created.take(4)
         val account = listOf(
-            profiles[0].copy(clientPhone = "Ana", startDateMillis = today),
-            profiles[1].copy(clientPhone = "Luis", startDateMillis = daysFromToday(2)),
-            profiles[2].copy(clientPhone = "Sara", startDateMillis = daysFromToday(2), durationDays = 15),
+            profiles[0].copy(clientName = "Ana", startDateMillis = today),
+            profiles[1].copy(clientName = "Luis", startDateMillis = daysFromToday(2)),
+            profiles[2].copy(clientName = "Sara", startDateMillis = daysFromToday(2), durationDays = 15),
             profiles[3]
         )
         val now = daysFromToday(14)
@@ -105,7 +105,7 @@ class ProviderRenewalTest {
         val account = listOf(-5L, 0L, 1L, 2L, 3L, 4L, 30L).mapIndexed { index, daysLeft ->
             created.first().copy(
                 id = index + 1L,
-                clientPhone = "cliente $index",
+                clientName = "cliente $index",
                 startDateMillis = daysFromToday(daysLeft - 30)
             )
         }
@@ -118,7 +118,7 @@ class ProviderRenewalTest {
     @Test
     fun `quien tiene toda la cuenta es un solo cliente en el aviso`() {
         val renewal = created.take(4)
-            .map { it.copy(clientPhone = "Ana", startDateMillis = daysFromToday(-28)) }
+            .map { it.copy(clientName = "Ana", startDateMillis = daysFromToday(-28)) }
             .providerRenewals()
             .single()
 
@@ -149,27 +149,27 @@ class ProviderRenewalTest {
 
     @Test
     fun `no se mezclan cuentas de otro correo ni de otra plataforma`() {
-        val netflix = created.map { it.copy(clientPhone = "111") }
+        val netflix = created.map { it.copy(clientName = "111") }
         val disney = profiles(2, platform = "Disney+ Premium", firstId = 100L)
             .withProviderRenewal(renewEveryDays = 10, startMillis = today)
-            .map { it.copy(clientPhone = "222") }
-        val other = profiles(1, email = "otra@correo.com", firstId = 200L).map { it.copy(clientPhone = "333") }
+            .map { it.copy(clientName = "222") }
+        val other = profiles(1, email = "otra@correo.com", firstId = 200L).map { it.copy(clientName = "333") }
 
         val renewals = (netflix + disney + other).providerRenewals()
 
         // Primero la que vence antes; la que no tiene renovación no aparece.
         assertEquals(listOf("Disney+ Premium", "Netflix"), renewals.map { it.carrier.platform })
-        assertEquals(listOf(setOf("222"), setOf("111")), renewals.map { r -> r.rented.map { it.clientPhone }.toSet() })
+        assertEquals(listOf(setOf("222"), setOf("111")), renewals.map { r -> r.rented.map { it.clientName }.toSet() })
     }
 
     @Test
     fun `el correo se reconoce aunque cambien mayusculas o espacios`() {
         val accounts = listOf(
             created[0],
-            created[1].copy(email = " Cuenta@Correo.com ", platform = "netflix", clientPhone = "111")
+            created[1].copy(email = " Cuenta@Correo.com ", platform = "netflix", clientName = "111")
         )
 
-        assertEquals(listOf("111"), accounts.providerRenewals().single().rented.map { it.clientPhone })
+        assertEquals(listOf("111"), accounts.providerRenewals().single().rented.map { it.clientName })
     }
 
     @Test
@@ -299,7 +299,7 @@ class ProviderRenewalTest {
     @Test
     fun `si cambian correo y contrasena los demas perfiles reciben los dos`() {
         val edited = created[0].copy(email = "nueva@correo.com", password = "otra")
-        val differentPassword = created[2].copy(password = "vieja", clientPhone = "Ana")
+        val differentPassword = created[2].copy(password = "vieja", clientName = "Ana")
 
         val synced = listOf(created[1], differentPassword).map { it.withLoginOf(created[0], edited) }
 

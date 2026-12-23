@@ -4,6 +4,7 @@ import com.dloren.mispantallas.data.Account
 import com.dloren.mispantallas.data.PausedAccount
 import com.dloren.mispantallas.data.Payment
 import com.dloren.mispantallas.data.SavedCredential
+import com.dloren.mispantallas.data.clientFrom
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -95,6 +96,7 @@ object AccountBackup {
         put("profileName", account.profileName)
         put("pin", account.pin)
         put("platform", account.platform)
+        put("clientName", account.clientName)
         put("clientPhone", account.clientPhone)
         put("durationDays", account.durationDays)
         put("startDateMillis", account.startDateMillis)
@@ -106,6 +108,8 @@ object AccountBackup {
     }
 
     private fun parseAccounts(array: JSONArray): List<Account> = array.objects().map { obj ->
+        // Los respaldos de antes de separar el nombre del WhatsApp traen cualquiera de los dos en "clientPhone".
+        val client = clientFrom(obj.optString("clientName"), obj.optString("clientPhone"))
         Account(
             // El id original solo sirve para volver a enlazar los pagos al importar;
             // al guardar se inserta como cuenta nueva.
@@ -115,7 +119,8 @@ object AccountBackup {
             profileName = obj.optString("profileName"),
             pin = obj.optString("pin"),
             platform = obj.optString("platform"),
-            clientPhone = obj.optString("clientPhone"),
+            clientName = client.name,
+            clientPhone = client.phone,
             durationDays = obj.optInt("durationDays", 30),
             startDateMillis = obj.optLong("startDateMillis", System.currentTimeMillis()),
             status = obj.optString("status", "SOLD"),

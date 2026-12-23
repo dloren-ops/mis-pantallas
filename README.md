@@ -6,7 +6,7 @@ plataformas de streaming en alquiler (Netflix, Disney+, etc.).
 ## Funcionalidades
 
 - **Guardar datos de cuenta**: correo, contraseña, nombre de perfil, PIN,
-  plataforma y duración del alquiler.
+  plataforma, nombre y WhatsApp del cliente, y duración del alquiler.
 - **Cuenta regresiva**: cada cuenta muestra los días restantes hasta el
   vencimiento, con colores (verde / naranja / rojo) según cuánto falte.
 - **Enviar por WhatsApp**: comparte los datos al cliente con un mensaje

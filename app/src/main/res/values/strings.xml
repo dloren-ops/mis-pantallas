@@ -5,7 +5,7 @@
     <string name="title_accounts">Mis Pantallas</string>
     <string name="add_account">Agregar cuenta</string>
     <string name="no_accounts">Todavía no tenés pantallas alquiladas.\nAsigná un cliente desde \"Nuevas\" para verlas acá.</string>
-    <string name="search_placeholder">Buscar por teléfono o correo</string>
+    <string name="search_placeholder">Buscar nombre, número o correo</string>
     <string name="clear_search">Limpiar búsqueda</string>
     <string name="no_search_results">No se encontraron resultados para tu búsqueda.</string>
 
@@ -17,7 +17,14 @@
     <string name="field_profile">Nombre de perfil</string>
     <string name="field_pin">PIN</string>
     <string name="field_platform">Plataforma</string>
-    <string name="field_client_phone">Cliente (nombre o WhatsApp con código de país)</string>
+    <string name="field_client_name">Nombre del cliente</string>
+    <string name="field_client_phone">WhatsApp del cliente</string>
+    <string name="field_client_phone_hint">Número con código de país, o @usuario</string>
+    <string name="client_phone_not_a_contact">No parece un número completo ni un @usuario: al enviar, vas a tener que elegir el contacto en WhatsApp.</string>
+    <plurals name="client_shared_hint">
+        <item quantity="one">Este cliente tiene %1$d pantalla más: el cambio se guarda también en ella.</item>
+        <item quantity="other">Este cliente tiene %1$d pantallas más: el cambio se guarda también en ellas.</item>
+    </plurals>
     <string name="field_duration_quick">Duración rápida</string>
     <string name="field_duration">Duración del alquiler (días)</string>
     <string name="field_start_date">Fecha de inicio</string>
@@ -187,6 +194,7 @@
     <string name="clients_title">Clientes</string>
     <string name="no_clients">Todavía no tenés clientes con pantallas alquiladas.</string>
     <string name="screens_count">%1$d pantalla(s)</string>
+    <string name="edit_client">Editar cliente</string>
 
     <!-- Ingresos -->
     <string name="income_title">Ingresos</string>
@@ -198,7 +206,7 @@
     <!-- Cambiar entre Nueva y Alquilada -->
     <string name="mark_as_rented">Marcar como alquilada</string>
     <string name="mark_as_new">Marcar como nueva</string>
-    <string name="mark_as_new_confirm">¿Quitar el WhatsApp del cliente y mover esta pantalla a \"Nuevas\"?</string>
+    <string name="mark_as_new_confirm">¿Quitar el cliente y mover esta pantalla a \"Nuevas\"?</string>
 
     <!-- Correos guardados -->
     <string name="saved_credentials_title">Correos guardados</string>

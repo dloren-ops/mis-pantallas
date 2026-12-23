@@ -21,7 +21,7 @@ class RenewalReminderWorker(
     override suspend fun doWork(): Result {
         val accounts = AppDatabase.getInstance(applicationContext).accountDao().observeAll().first()
         val thresholdDays = AppSettingsPreferences(applicationContext).reminderDays.first()
-        val rentalsDue = accounts.filter { it.clientPhone.isNotBlank() && it.remainingDays() <= thresholdDays }
+        val rentalsDue = accounts.filter { it.isRented && it.remainingDays() <= thresholdDays }
         // Igual que en Renovaciones: una vez por cuenta, y aunque todavía no tenga clientes.
         val providersDue = accounts.providerRenewals()
             .map { it.carrier }

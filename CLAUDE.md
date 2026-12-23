@@ -43,12 +43,13 @@ misma app. Ver `README.md` para la arquitectura básica.
 
 ## WhatsApp (`util/WhatsAppHelper.kt`)
 
-El campo "Cliente" de una cuenta acepta número, @usuario o nombre:
+Cada cuenta guarda el nombre del cliente (`clientName`) y su WhatsApp (`clientPhone`) aparte;
+`data/Client.kt` decide cuándo dos pantallas son del mismo cliente. Al enviar:
 - **Número** (cualquier formato, incluso copiado de WhatsApp con caracteres invisibles):
   abre el chat directo con `api.whatsapp.com/send?phone=…`.
 - **@usuario** de WhatsApp: abre el chat directo con `wa.me/<usuario>`.
-- **Nombre común**: WhatsApp no permite abrir un chat por nombre; se abre WhatsApp con el
-  mensaje para elegir el contacto.
+- **Sin WhatsApp, solo con el nombre**: WhatsApp no permite abrir un chat por nombre; se abre
+  WhatsApp con el mensaje para elegir el contacto.
 - Siempre se intenta primero **WhatsApp Business** (`com.whatsapp.w4b`), luego WhatsApp
   normal, y al final lo que haya. El dueño usa Business.
 - Pruebas de cómo se reconoce cada caso: `app/src/test/.../WhatsAppHelperTest.kt`.

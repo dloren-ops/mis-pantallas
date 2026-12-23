@@ -20,7 +20,7 @@ data class ProviderRenewal(val carrier: Account, val rented: List<Account>) {
 
     /** Quien tiene varios perfiles de la cuenta es un solo cliente. */
     private fun countClients(condition: (Account) -> Boolean): Int =
-        rented.filter(condition).distinctBy { it.clientPhone }.size
+        rented.filter(condition).byClient().size
 }
 
 /**
@@ -36,7 +36,7 @@ fun List<Account>.providerRenewals(): List<ProviderRenewal> =
                 .filter { it.renewEveryDays > 0 }
                 .minWithOrNull(compareBy({ it.providerRemainingDays() }, { it.id }))
                 ?.let { carrier ->
-                    ProviderRenewal(carrier, profiles.filter { it.clientPhone.isNotBlank() }.sortedBy { it.id })
+                    ProviderRenewal(carrier, profiles.filter { it.isRented }.sortedBy { it.id })
                 }
         }
         .sortedBy { it.carrier.providerRemainingDays() }

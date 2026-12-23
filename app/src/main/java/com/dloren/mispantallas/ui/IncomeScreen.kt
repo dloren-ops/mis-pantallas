@@ -47,7 +47,7 @@ fun IncomeScreen(
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val otherPlatformLabel = stringResource(R.string.platform_other)
-    val rented = remember(accounts) { accounts.filter { it.clientPhone.isNotBlank() } }
+    val rented = remember(accounts) { accounts.filter { it.isRented } }
     val activeTotal = remember(rented) { rented.sumOf { it.price } }
     val monthlyEstimate = remember(rented) {
         rented.sumOf { account ->

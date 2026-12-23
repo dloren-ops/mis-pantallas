@@ -45,7 +45,7 @@ object NotificationHelper {
         title = R.string.notification_renewals_title,
         multipleBody = R.string.notification_multiple_body,
         accounts = accounts,
-        owner = { it.clientPhone }
+        owner = { it.client.label }
     )
 
     /** Cuentas que toca renovar con el proveedor. Al tocarlo se abre Renovaciones. */
@@ -56,7 +56,7 @@ object NotificationHelper {
         title = R.string.notification_providers_title,
         multipleBody = R.string.notification_providers_multiple_body,
         accounts = accounts,
-        owner = { it.email.ifBlank { it.clientPhone } }
+        owner = { it.email.ifBlank { it.client.label } }
     )
 
     private fun notifyDue(

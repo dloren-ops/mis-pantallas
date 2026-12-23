@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,8 +57,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
+import com.dloren.mispantallas.data.Client
 import com.dloren.mispantallas.data.Payment
+import com.dloren.mispantallas.data.byClient
+import com.dloren.mispantallas.data.clientFrom
+import com.dloren.mispantallas.data.completedWith
 import com.dloren.mispantallas.data.newPasswordSince
+import com.dloren.mispantallas.data.withClientOf
 import com.dloren.mispantallas.data.withLoginOf
 import com.dloren.mispantallas.util.DAY_PRESETS
 import com.dloren.mispantallas.util.DateUtils
@@ -87,6 +93,9 @@ fun AccountFormScreen(
     val paymentsFlow = remember(accountId) { paymentViewModel.paymentsFor(accountId) }
     val payments by paymentsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val allAccounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val knownClients = remember(allAccounts) { allAccounts.byClient().map { it.client } }
+    // Como está guardada, sin lo que se va cambiando en el formulario; null si es nueva.
+    val original = remember(allAccounts, accountId) { allAccounts.firstOrNull { it.id == accountId } }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showAddPaymentDialog by remember { mutableStateOf(false) }
     var siblingsToSync by remember { mutableStateOf<List<Account>>(emptyList()) }
@@ -96,12 +105,12 @@ fun AccountFormScreen(
 
     // Estado del formulario.
     var loaded by rememberSaveable(accountId) { mutableStateOf(false) }
-    var originalEmail by rememberSaveable(accountId) { mutableStateOf(prefill?.email ?: "") }
     var email by rememberSaveable(accountId) { mutableStateOf(prefill?.email ?: "") }
     var password by rememberSaveable(accountId) { mutableStateOf(prefill?.password ?: "") }
     var profile by rememberSaveable(accountId) { mutableStateOf(prefill?.profileName ?: "") }
     var pin by rememberSaveable(accountId) { mutableStateOf(prefill?.pin ?: "") }
     var platform by rememberSaveable(accountId) { mutableStateOf(prefill?.platform ?: "") }
+    var clientName by rememberSaveable(accountId) { mutableStateOf(prefill?.clientName ?: "") }
     var clientPhone by rememberSaveable(accountId) { mutableStateOf(prefill?.clientPhone ?: "") }
     var duration by rememberSaveable(accountId) {
         mutableStateOf((prefill?.durationDays ?: 30).toString())
@@ -133,12 +142,12 @@ fun AccountFormScreen(
     LaunchedEffect(accountId) {
         if (isEditing && !loaded) {
             viewModel.getAccount(accountId)?.let { acc ->
-                originalEmail = acc.email
                 email = acc.email
                 password = acc.password
                 profile = acc.profileName
                 pin = acc.pin
                 platform = acc.platform
+                clientName = acc.clientName
                 clientPhone = acc.clientPhone
                 duration = acc.durationDays.toString()
                 startDate = acc.startDateMillis
@@ -147,10 +156,15 @@ fun AccountFormScreen(
                 providerStartMillis = acc.providerStartMillis
                 status = acc.status
                 soldDateMillis = acc.soldDateMillis
-                startDateWithoutClient = if (acc.clientPhone.isBlank()) acc.startDateMillis else 0L
+                startDateWithoutClient = if (acc.isRented) 0L else acc.startDateMillis
             }
             loaded = true
         }
+    }
+
+    fun buildClient(): Client {
+        val client = clientFrom(clientName, clientPhone)
+        return if (client.phone == original?.clientPhone) client else client.completedWith(knownClients)
     }
 
     fun buildAccount(): Account = Account(
@@ -160,7 +174,6 @@ fun AccountFormScreen(
         profileName = profile.trim(),
         pin = pin.trim(),
         platform = platform.trim(),
-        clientPhone = clientPhone.trim(),
         durationDays = duration.toIntOrNull()?.coerceAtLeast(0) ?: 30,
         startDateMillis = startDate,
         status = status,
@@ -168,7 +181,19 @@ fun AccountFormScreen(
         renewEveryDays = renewEveryDaysText.toIntOrNull()?.coerceAtLeast(0) ?: 0,
         providerStartMillis = providerStartMillis,
         price = price.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-    )
+    ).withClient(buildClient())
+
+    /** Guarda esta pantalla con [others] y, si el cambio es de su cliente, las demás que tiene. */
+    fun saveWith(others: List<Account>, onSaved: () -> Unit) {
+        val edited = buildAccount()
+        if (original == null) {
+            viewModel.save(edited) { onSaved() }
+            return
+        }
+        val othersById = others.associateBy { it.id }
+        val sameClient = allAccounts.map { othersById[it.id] ?: it }.withClientOf(original, edited)
+        viewModel.saveAll((others + sameClient).associateBy { it.id }.values + edited, onSaved)
+    }
 
     Scaffold(
         topBar = {
@@ -240,11 +265,11 @@ fun AccountFormScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
-                value = clientPhone,
-                onValueChange = { new ->
-                    if (startDateWithoutClient > 0L && new.isBlank() != clientPhone.isBlank()) {
-                        if (new.isBlank()) {
+            ClientFields(
+                client = Client(clientName, clientPhone),
+                onClientChange = { new ->
+                    if (startDateWithoutClient > 0L && new.isBlank != Client(clientName, clientPhone).isBlank) {
+                        if (new.isBlank) {
                             startDate = startDateWithoutClient
                         } else {
                             // Lo que falta con el proveedor no cambia: si seguía esta fecha, se queda en ella.
@@ -252,13 +277,23 @@ fun AccountFormScreen(
                             startDate = DateUtils.nowStartOfDayMillis()
                         }
                     }
-                    clientPhone = new
+                    clientName = new.name
+                    clientPhone = new.phone
                 },
-                label = { Text(stringResource(R.string.field_client_phone)) },
-                singleLine = true,
+                knownClients = knownClients,
                 readOnly = isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
+            val sameClientCount = remember(allAccounts, original, clientName, clientPhone) {
+                original?.let { allAccounts.withClientOf(it, buildAccount()).size } ?: 0
+            }
+            if (sameClientCount > 0) {
+                Text(
+                    text = pluralStringResource(R.plurals.client_shared_hint, sameClientCount, sameClientCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text(
                 text = stringResource(R.string.field_duration_quick),
                 style = MaterialTheme.typography.labelLarge
@@ -356,12 +391,12 @@ fun AccountFormScreen(
                 Button(
                     onClick = {
                         val newEmail = email.trim()
-                        val siblings = if (isEditing && newEmail.isNotBlank() &&
-                            originalEmail.isNotBlank() &&
-                            !newEmail.equals(originalEmail.trim(), ignoreCase = true)
+                        val oldEmail = original?.email.orEmpty().trim()
+                        val siblings = if (newEmail.isNotBlank() && oldEmail.isNotBlank() &&
+                            !newEmail.equals(oldEmail, ignoreCase = true)
                         ) {
                             allAccounts.filter {
-                                it.id != accountId && it.email.equals(originalEmail.trim(), ignoreCase = true)
+                                it.id != accountId && it.email.equals(oldEmail, ignoreCase = true)
                             }
                         } else {
                             emptyList()
@@ -370,7 +405,7 @@ fun AccountFormScreen(
                             selectedSiblingIds = siblings.map { it.id }.toSet()
                             siblingsToSync = siblings
                         } else {
-                            viewModel.save(buildAccount()) { onDone() }
+                            saveWith(others = emptyList(), onSaved = onDone)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -503,9 +538,8 @@ fun AccountFormScreen(
         )
     }
 
-    if (siblingsToSync.isNotEmpty()) {
+    if (siblingsToSync.isNotEmpty() && original != null) {
         val edited = buildAccount()
-        val original = allAccounts.firstOrNull { it.id == accountId } ?: edited
         val passwordChanged = edited.newPasswordSince(original) != null
         // Cómo queda cada una si se elige.
         val synced = siblingsToSync.map { it.withLoginOf(original, edited) }
@@ -554,7 +588,7 @@ fun AccountFormScreen(
                             )
                             Column {
                                 Text(
-                                    text = sibling.clientPhone.ifBlank {
+                                    text = sibling.client.label.ifBlank {
                                         stringResource(R.string.email_sync_no_client)
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
@@ -579,10 +613,10 @@ fun AccountFormScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val updated = listOf(edited) + synced.filter { selectedSiblingIds.contains(it.id) }
+                    val selected = synced.filter { selectedSiblingIds.contains(it.id) }
                     siblingsToSync = emptyList()
-                    viewModel.saveAll(updated) {
-                        val toNotify = updated.filter { it.clientPhone.isNotBlank() }
+                    saveWith(selected) {
+                        val toNotify = (listOf(edited) + selected).filter { it.isRented }
                         if (toNotify.isNotEmpty()) {
                             notifiedIds = emptySet()
                             accountsToNotify = toNotify
@@ -595,7 +629,7 @@ fun AccountFormScreen(
             dismissButton = {
                 TextButton(onClick = {
                     siblingsToSync = emptyList()
-                    viewModel.save(edited) { onDone() }
+                    saveWith(others = emptyList(), onSaved = onDone)
                 }) { Text(stringResource(R.string.email_sync_no)) }
             }
         )
@@ -627,7 +661,7 @@ fun AccountFormScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = acc.clientPhone,
+                                    text = acc.client.label,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold
                                 )

@@ -257,7 +257,7 @@ private fun RenewalClientRow(
         Column(modifier = Modifier.weight(1f)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = account.clientPhone,
+                    text = account.client.label,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold
                 )

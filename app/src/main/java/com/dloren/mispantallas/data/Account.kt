@@ -24,6 +24,8 @@ data class Account(
     val profileName: String = "",
     val pin: String = "",
     val platform: String = "",
+    val clientName: String = "",
+    /** WhatsApp del cliente: número o @usuario. */
     val clientPhone: String = "",
     val durationDays: Int = 30,
     val startDateMillis: Long = DateUtils.nowStartOfDayMillis(),
@@ -38,6 +40,11 @@ data class Account(
     /** Precio del alquiler por cada ciclo de [durationDays] (0 si no se cargó). */
     val price: Double = 0.0
 ) {
+    val client: Client get() = Client(clientName, clientPhone)
+
+    /** true si la tiene un cliente; las que no, son las de "Nuevas". */
+    val isRented: Boolean get() = !client.isBlank
+
     /** Primer día (fecha local) en que el alquiler deja de ser válido. */
     private val endLocalDate
         get() = DateUtils.toLocalDate(startDateMillis).plusDays(durationDays.toLong())
@@ -79,12 +86,13 @@ data class Account(
         return ChronoUnit.DAYS.between(DateUtils.toLocalDate(now), providerEndLocalDate)
     }
 
+    fun withClient(client: Client): Account = copy(clientName = client.name, clientPhone = client.phone)
+
     /**
      * Este perfil alquilado a [client], con sus días contados desde [startMillis]. Lo que falta
      * con el proveedor no cambia: si seguía la fecha del alquiler, se queda en la que tenía.
      */
-    fun rentedTo(client: String, startMillis: Long = DateUtils.nowStartOfDayMillis()): Account = copy(
-        clientPhone = client,
+    fun rentedTo(client: Client, startMillis: Long = DateUtils.nowStartOfDayMillis()): Account = withClient(client).copy(
         startDateMillis = startMillis,
         providerStartMillis = if (renewEveryDays > 0 && providerStartMillis == 0L) {
             startDateMillis

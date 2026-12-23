@@ -23,17 +23,16 @@ private val sameScreenRules: List<(saved: Account, current: Account) -> Boolean>
     },
     // Le cambiaron el nombre al perfil.
     { saved, current ->
-        saved.isSameProviderAccount(current) && saved.clientPhone.isNotBlank() &&
-            saved.clientPhone isLike current.clientPhone
+        saved.isSameProviderAccount(current) && saved.isRented && saved.client.isSameAs(current.client)
     },
     // Los perfiles no tienen nombre y el cliente se fue.
     { saved, current ->
         saved.isSameProviderAccount(current) && saved.profileName isLike current.profileName &&
-            current.clientPhone.isBlank()
+            !current.isRented
     },
     // Estaba libre y en la cuenta hay una sin reconocer: es esa, con otro nombre. Agregarla sería
     // ofrecer como libre un perfil que ya se alquiló.
-    { saved, current -> saved.isSameProviderAccount(current) && saved.clientPhone.isBlank() }
+    { saved, current -> saved.isSameProviderAccount(current) && !saved.isRented }
 )
 
 /**
@@ -72,7 +71,7 @@ private fun <T> List<T>.withoutMatchIn(existing: List<T>, rules: List<(T, T) -> 
 /** Misma cuenta, mismo perfil y mismo cliente. Sirve también para las que no tienen correo. */
 private fun Account.isSameScreen(other: Account): Boolean =
     email isLike other.email && platform isLike other.platform &&
-        profileName isLike other.profileName && clientPhone isLike other.clientPhone
+        profileName isLike other.profileName && client.isSameAs(other.client)
 
 private fun PausedAccount.hasSameLogin(other: PausedAccount): Boolean =
     email isLike other.email && password == other.password
