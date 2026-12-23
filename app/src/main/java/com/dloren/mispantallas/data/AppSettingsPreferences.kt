@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -13,13 +14,17 @@ private val Context.appSettingsDataStore by preferencesDataStore(name = "app_set
 /** Días de anticipación por defecto para el recordatorio de vencimiento. */
 const val DEFAULT_REMINDER_DAYS = 3
 
-/** Mensaje personalizado de WhatsApp y días de anticipación del recordatorio de vencimiento. */
+/**
+ * Mensaje personalizado de WhatsApp, días de anticipación del recordatorio de vencimiento y
+ * plataformas que el usuario agregó a la lista.
+ */
 class AppSettingsPreferences(private val context: Context) {
 
     private val whatsappMessageKey = stringPreferencesKey("whatsapp_message")
     private val whatsappFooterKey = stringPreferencesKey("whatsapp_footer")
     private val renewalReminderMessageKey = stringPreferencesKey("renewal_reminder_message")
     private val reminderDaysKey = intPreferencesKey("reminder_days")
+    private val savedPlatformsKey = stringSetPreferencesKey("saved_platforms")
 
     /** Vacío significa "usar el mensaje predeterminado". */
     val whatsappMessage: Flow<String> = context.appSettingsDataStore.data.map { prefs ->
@@ -40,6 +45,11 @@ class AppSettingsPreferences(private val context: Context) {
         prefs[reminderDaysKey] ?: DEFAULT_REMINDER_DAYS
     }
 
+    /** En orden alfabético. */
+    val savedPlatforms: Flow<List<String>> = context.appSettingsDataStore.data.map { prefs ->
+        prefs[savedPlatformsKey].orEmpty().sortedBy { it.lowercase() }
+    }
+
     suspend fun saveWhatsappMessage(message: String) {
         context.appSettingsDataStore.edit { prefs -> prefs[whatsappMessageKey] = message }
     }
@@ -54,5 +64,17 @@ class AppSettingsPreferences(private val context: Context) {
 
     suspend fun saveReminderDays(days: Int) {
         context.appSettingsDataStore.edit { prefs -> prefs[reminderDaysKey] = days.coerceAtLeast(1) }
+    }
+
+    suspend fun savePlatform(name: String) {
+        context.appSettingsDataStore.edit { prefs ->
+            prefs[savedPlatformsKey] = prefs[savedPlatformsKey].orEmpty() + name
+        }
+    }
+
+    suspend fun removePlatform(name: String) {
+        context.appSettingsDataStore.edit { prefs ->
+            prefs[savedPlatformsKey] = prefs[savedPlatformsKey].orEmpty() - name
+        }
     }
 }

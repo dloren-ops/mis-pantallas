@@ -199,6 +199,7 @@ fun AccountFormScreen(
             PlatformSelector(
                 platform = platform,
                 onPlatformChange = { platform = it },
+                settingsViewModel = settingsViewModel,
                 enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )

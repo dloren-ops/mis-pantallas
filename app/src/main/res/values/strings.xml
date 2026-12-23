@@ -129,6 +129,8 @@
     <string name="settings_profile_name_hint">Perfil %1$d</string>
     <string name="settings_saved">Ajustes guardados.</string>
     <string name="platform_other">Otra</string>
+    <string name="platform_save">Guardar en la lista</string>
+    <string name="platform_remove">Quitar %1$s de la lista</string>
     <string name="settings_whatsapp_message_section">Mensaje de WhatsApp</string>
     <string name="settings_whatsapp_message_hint">Encabezado: se muestra al principio al enviar los datos de una cuenta por WhatsApp. Dejalo vacío para usar el mensaje predeterminado.</string>
     <string name="field_whatsapp_header">Encabezado</string>

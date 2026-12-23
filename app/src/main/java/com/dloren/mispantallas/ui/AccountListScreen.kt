@@ -279,6 +279,7 @@ fun AccountListScreen(
 
     if (showCreateProfilesDialog) {
         CreateProfilesDialog(
+            settingsViewModel = settingsViewModel,
             onDismiss = { showCreateProfilesDialog = false },
             onCreate = { platform, email, password, durationDays, renewEveryDays, profileCount ->
                 val now = DateUtils.nowStartOfDayMillis()
@@ -735,6 +736,7 @@ internal fun PlatformAvatar(platform: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CreateProfilesDialog(
+    settingsViewModel: SettingsViewModel,
     onDismiss: () -> Unit,
     onCreate: (
         platform: String,
@@ -767,6 +769,7 @@ private fun CreateProfilesDialog(
                 PlatformSelector(
                     platform = platform,
                     onPlatformChange = { platform = it },
+                    settingsViewModel = settingsViewModel,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
