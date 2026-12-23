@@ -1,9 +1,12 @@
 package com.dloren.mispantallas.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,7 +40,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,8 +59,9 @@ import com.dloren.mispantallas.util.WhatsAppHelper
  * orden de vencimiento de ese ciclo, para no olvidarse de pagarlas/renovarlas
  * cada cierta cantidad de días (1 a 30, según lo que se configure por cuenta).
  * Cada cuenta aparece una sola vez, y con una flecha se abre la lista de los
- * clientes que tienen alguno de sus perfiles. No tiene que ver con el ciclo de
- * alquiler con el cliente, que se maneja desde "Mis Pantallas".
+ * clientes que tienen alguno de sus perfiles, con los días de alquiler que le
+ * quedan a cada uno: al que se le vence hay que cambiarle la contraseña aunque
+ * a la cuenta le falten días con el proveedor.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,6 +149,7 @@ private fun RenewalCard(
     onSendReminder: (Account) -> Unit
 ) {
     val account = renewal.carrier
+    val today = rememberToday()
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -164,7 +171,7 @@ private fun RenewalCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                account.providerRemainingDays()?.let { CountdownLabel(it, isProviderCountdown = true) }
+                account.providerRemainingDays(today)?.let { CountdownLabel(it, isProviderCountdown = true) }
             }
         }
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
@@ -188,6 +195,16 @@ private fun RenewalCard(
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge
                 )
+                Column(modifier = Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.End) {
+                    val expired = renewal.expiredClients(today)
+                    val dueSoon = renewal.dueSoonClients(today)
+                    if (expired > 0) {
+                        ClientsAlert(pluralStringResource(R.plurals.renewal_expired_clients, expired, expired))
+                    }
+                    if (dueSoon > 0) {
+                        ClientsAlert(stringResource(R.string.renewal_due_soon_clients, dueSoon))
+                    }
+                }
                 Icon(
                     if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                     contentDescription = null
@@ -201,6 +218,7 @@ private fun RenewalCard(
                     renewal.rented.forEach { rented ->
                         RenewalClientRow(
                             account = rented,
+                            today = today,
                             isReadOnly = isReadOnly,
                             onSend = { onSend(rented) },
                             onSendReminder = { onSendReminder(rented) }
@@ -212,9 +230,22 @@ private fun RenewalCard(
     }
 }
 
+/** Aviso en rojo que se ve sin abrir la lista de clientes. */
+@Composable
+private fun ClientsAlert(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.error
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RenewalClientRow(
     account: Account,
+    today: Long,
     isReadOnly: Boolean,
     onSend: () -> Unit,
     onSendReminder: () -> Unit
@@ -224,11 +255,14 @@ private fun RenewalClientRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = account.clientPhone,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold
-            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = account.clientPhone,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                ClientDaysLabel(account, today)
+            }
             if (account.profileName.isNotBlank()) {
                 Text(
                     text = "Perfil: ${account.profileName}",
@@ -254,4 +288,26 @@ private fun RenewalClientRow(
             }
         }
     }
+}
+
+/** Los días de alquiler que le quedan al cliente: en rojo si ya se le venció o está por vencerse. */
+@Composable
+private fun ClientDaysLabel(account: Account, today: Long) {
+    val days = account.remainingDays(today)
+    Text(
+        text = when {
+            days < -1L -> stringResource(R.string.expired_ago, -days)
+            days == -1L -> stringResource(R.string.expired_yesterday)
+            days == 0L -> stringResource(R.string.expired_today)
+            days == 1L -> stringResource(R.string.last_day)
+            else -> stringResource(R.string.renewal_client_days, days)
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Bold,
+        color = when {
+            account.isExpired(today) || account.isDueSoon(today) -> MaterialTheme.colorScheme.error
+            isSystemInDarkTheme() -> Color(0xFF81C784)
+            else -> Color(0xFF2E7D32)
+        }
+    )
 }

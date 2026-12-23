@@ -50,6 +50,7 @@
     <string name="last_day">Último día</string>
     <string name="expired">Vencido</string>
     <string name="expired_today">Venció hoy</string>
+    <string name="expired_yesterday">Venció ayer</string>
     <string name="expired_ago">Vencido hace %1$d días</string>
 
     <!-- Cuenta regresiva de renovación con el proveedor (distinta del vencimiento del cliente) -->
@@ -145,6 +146,12 @@
     <string name="no_renewals">No tenés pantallas activas para renovar.</string>
     <string name="renewal_clients">Clientes con esta cuenta</string>
     <string name="renewal_no_clients">Todavía ningún cliente tiene esta cuenta.</string>
+    <string name="renewal_client_days">%1$d días</string>
+    <plurals name="renewal_expired_clients">
+        <item quantity="one">%1$d vencido</item>
+        <item quantity="other">%1$d vencidos</item>
+    </plurals>
+    <string name="renewal_due_soon_clients">%1$d por vencer</string>
     <string name="renewal_edit_title">Editar renovación</string>
     <string name="renewal_edit_shared_hint">El correo y la contraseña se cambian en los %1$d perfiles de esta cuenta.</string>
     <string name="renewal_others_title">Otra fecha en la misma cuenta</string>

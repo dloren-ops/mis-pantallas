@@ -57,6 +57,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,6 +70,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dloren.mispantallas.R
 import com.dloren.mispantallas.data.Account
@@ -631,7 +634,7 @@ internal fun AccountCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                CountdownLabel(account.remainingDays())
+                CountdownLabel(account.remainingDays(rememberToday()))
             }
             if (onToggleRented != null) {
                 IconButton(onClick = onToggleRented) {
@@ -845,6 +848,14 @@ private fun CreateProfilesDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         }
     )
+}
+
+/** El día de hoy. Se vuelve a mirar al volver a la app, que pudo quedar abierta desde ayer. */
+@Composable
+internal fun rememberToday(): Long {
+    var today by remember { mutableLongStateOf(DateUtils.nowStartOfDayMillis()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = DateUtils.nowStartOfDayMillis() }
+    return today
 }
 
 @Composable

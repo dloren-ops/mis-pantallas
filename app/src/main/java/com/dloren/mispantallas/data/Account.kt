@@ -6,6 +6,9 @@ import com.dloren.mispantallas.util.DateUtils
 import com.dloren.mispantallas.util.DateUtils.toStartOfDayMillis
 import java.time.temporal.ChronoUnit
 
+/** Con estos días o menos, un alquiler que todavía no venció está "por vencer". */
+const val DUE_SOON_DAYS = 3L
+
 /**
  * Representa una cuenta / pantalla de streaming en alquiler.
  *
@@ -53,6 +56,9 @@ data class Account(
 
     /** true si la fecha local de hoy ya alcanzó el día de vencimiento. */
     fun isExpired(now: Long = System.currentTimeMillis()): Boolean = remainingDays(now) <= 0
+
+    /** true si el alquiler todavía no venció pero le quedan [DUE_SOON_DAYS] días o menos. */
+    fun isDueSoon(now: Long = System.currentTimeMillis()): Boolean = remainingDays(now) in 1..DUE_SOON_DAYS
 
     /** Primer día (fecha local) en que toca renovar con el proveedor, si aplica. */
     private val providerEndLocalDate

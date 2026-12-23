@@ -120,6 +120,9 @@ fun AccountFormScreen(
     // tal cual si la cuenta vino de un respaldo importado (no reiniciarlos al guardar).
     var status by rememberSaveable(accountId) { mutableStateOf(prefill?.status ?: "SOLD") }
     var soldDateMillis by rememberSaveable(accountId) { mutableStateOf(prefill?.soldDateMillis ?: 0L) }
+    // Un perfil que no tenía cliente empieza a contar el día en que se le pone uno, igual que
+    // desde "Nuevas", salvo que se elija otra fecha.
+    var startsWhenRented by rememberSaveable(accountId) { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showProviderDatePicker by remember { mutableStateOf(false) }
 
@@ -141,6 +144,7 @@ fun AccountFormScreen(
                 providerStartMillis = acc.providerStartMillis
                 status = acc.status
                 soldDateMillis = acc.soldDateMillis
+                startsWhenRented = acc.clientPhone.isBlank()
             }
             loaded = true
         }
@@ -234,7 +238,14 @@ fun AccountFormScreen(
             )
             OutlinedTextField(
                 value = clientPhone,
-                onValueChange = { clientPhone = it },
+                onValueChange = { new ->
+                    if (startsWhenRented && clientPhone.isBlank() && new.isNotBlank()) {
+                        // Lo que falta con el proveedor no cambia: si seguía esta fecha, se queda en ella.
+                        if (providerStartMillis == 0L && renewEveryDaysText.isNotEmpty()) providerStartMillis = startDate
+                        startDate = DateUtils.nowStartOfDayMillis()
+                    }
+                    clientPhone = new
+                },
                 label = { Text(stringResource(R.string.field_client_phone)) },
                 singleLine = true,
                 readOnly = isReadOnly,
@@ -423,7 +434,10 @@ fun AccountFormScreen(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { startDate = DateUtils.fromPickerMillis(it) }
+                    pickerState.selectedDateMillis?.let {
+                        startDate = DateUtils.fromPickerMillis(it)
+                        startsWhenRented = false
+                    }
                     showDatePicker = false
                 }) { Text(stringResource(R.string.save)) }
             },
