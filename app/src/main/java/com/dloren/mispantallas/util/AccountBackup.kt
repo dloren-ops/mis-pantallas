@@ -14,8 +14,13 @@ data class BackupData(
     val pausedAccounts: List<PausedAccount> = emptyList(),
     val savedCredentials: List<SavedCredential> = emptyList(),
     /** [Payment.accountId] apunta al `id` de la cuenta *dentro del respaldo*. */
-    val payments: List<Payment> = emptyList()
-)
+    val payments: List<Payment> = emptyList(),
+    /** De qué copia automática es (ver [com.dloren.mispantallas.data.AutoBackupState]); vacío si se hizo a mano. */
+    val autoBackupId: String = ""
+) {
+    val isEmpty: Boolean
+        get() = accounts.isEmpty() && pausedAccounts.isEmpty() && savedCredentials.isEmpty() && payments.isEmpty()
+}
 
 /**
  * Respaldo local en un archivo JSON (exportar/importar desde el teléfono).
@@ -30,6 +35,7 @@ object AccountBackup {
     fun toJson(data: BackupData): String {
         val root = JSONObject()
         root.put("version", VERSION)
+        if (data.autoBackupId.isNotBlank()) root.put("autoBackupId", data.autoBackupId)
         root.put("accounts", JSONArray().apply { data.accounts.forEach { put(accountToJson(it)) } })
         root.put("pausedAccounts", JSONArray().apply {
             data.pausedAccounts.forEach {
@@ -53,6 +59,9 @@ object AccountBackup {
         })
         return root.toString(2)
     }
+
+    /** Como [fromJson], pero null si el texto no es un respaldo. */
+    fun fromJsonOrNull(json: String): BackupData? = runCatching { fromJson(json) }.getOrNull()
 
     fun fromJson(json: String): BackupData {
         val trimmed = json.trim()
@@ -85,7 +94,8 @@ object AccountBackup {
                     dateMillis = it.optLong("dateMillis", System.currentTimeMillis()),
                     note = it.optString("note")
                 )
-            }
+            },
+            autoBackupId = root.optString("autoBackupId")
         )
     }
 

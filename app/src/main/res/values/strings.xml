@@ -157,6 +157,8 @@
     <string name="export_data">Exportar datos</string>
     <string name="import_data">Importar datos</string>
     <string name="export_success">Datos exportados correctamente.</string>
+    <string name="export_error">No se pudo guardar el archivo. Probá en otro lugar.</string>
+    <string name="manual_backup_title">A mano</string>
     <string name="import_success">Datos importados correctamente.</string>
     <plurals name="import_only_missing">
         <item quantity="one">Se agregó %1$d pantalla. Las demás ya estaban y quedaron igual.</item>
@@ -164,6 +166,31 @@
     </plurals>
     <string name="import_nothing_missing">No se agregó ninguna pantalla: ya estaban todas y quedaron igual.</string>
     <string name="import_error">No se pudo leer el archivo. Verificá que sea un respaldo válido.</string>
+    <!-- Copia automática -->
+    <string name="auto_backup_title">Copia automática</string>
+    <string name="auto_backup_title_on">Copia automática activada</string>
+    <string name="auto_backup_what">La app guarda sola tus pantallas, clientes y pagos en un archivo tuyo, y lo actualiza cada vez que salís con cambios. Si perdés el teléfono, en el nuevo los recuperás con \"Importar datos\".</string>
+    <string name="auto_backup_where">Guardalo en Google Drive: al tocar Activar, abrí el menú ☰, elegí Drive, entrá a \"Mi unidad\" si aparece y tocá Guardar. Lleva las contraseñas, así que no lo compartas.</string>
+    <string name="auto_backup_start">Activar</string>
+    <string name="auto_backup_started">Listo: la copia automática quedó activada.</string>
+    <string name="auto_backup_start_error">No se pudo guardar ahí. Probá en otro lugar, por ejemplo Google Drive.</string>
+    <string name="auto_backup_last">Última copia: %1$s. Se actualiza sola al salir de la app, si hubo cambios.</string>
+    <string name="auto_backup_nothing_yet">Todavía no hay nada que copiar. La primera copia se hace cuando agregues algo.</string>
+    <string name="auto_backup_file">Archivo: %1$s</string>
+    <string name="auto_backup_file_drive">En Google Drive: %1$s</string>
+    <string name="auto_backup_on_phone">Está guardada en este mismo teléfono: si lo perdés, se pierde con él. Tocá \"Cambiar lugar\" y elegí Google Drive.</string>
+    <string name="auto_backup_failing">No se está guardando desde el %1$s. Con internet, tocá \"Guardar ahora\". Si sigue igual, tocá \"Cambiar lugar\" y elegí otra vez dónde.</string>
+    <string name="auto_backup_file_taken">En ese archivo ahora hay otra copia, que no es la de este teléfono, así que no se tocó. Tocá \"Cambiar lugar\" y guardá la tuya en un archivo nuevo.</string>
+    <string name="auto_backup_save_now">Guardar ahora</string>
+    <string name="auto_backup_saved">La copia está al día.</string>
+    <string name="auto_backup_save_error">No se pudo guardar la copia. Probá de nuevo o cambiá el lugar.</string>
+    <string name="auto_backup_change">Cambiar lugar</string>
+    <string name="auto_backup_stop">Desactivar</string>
+    <string name="auto_backup_found_title">Ese archivo ya tiene una copia</string>
+    <string name="auto_backup_found_message">Tiene datos que no están en este teléfono. Si seguís, primero se agregan acá y después la copia se actualiza sola.</string>
+    <string name="auto_backup_found_message_readonly">Tiene datos que no están en este teléfono y se perderían. Guardá la tuya en un archivo nuevo.</string>
+    <string name="auto_backup_found_recover">Recuperar y activar</string>
+    <string name="auto_backup_found_choose_other">Elegir otro</string>
     <string name="send_backup_email">Enviar respaldo por correo</string>
     <string name="backup_email_subject">Respaldo de Mis Pantallas — %1$s</string>
     <string name="backup_email_error">No se pudo preparar el respaldo para enviar.</string>
@@ -233,6 +260,8 @@
     <string name="notification_single_body">%1$s (%2$s) necesita renovación</string>
     <string name="notification_multiple_body">%1$d pantallas están por vencer o ya vencieron</string>
     <string name="notification_providers_multiple_body">%1$d cuentas están por vencer o ya vencieron</string>
+    <string name="notification_backup_title">La copia automática no se está guardando</string>
+    <string name="notification_backup_body">Tocá para ver cómo arreglarlo.</string>
     <string name="notification_license_body">Contactá al administrador para renovarla.</string>
     <string name="notification_generic_platform">Cuenta</string>
 

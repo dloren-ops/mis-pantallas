@@ -16,6 +16,19 @@ class BackupRepository(private val db: AppDatabase) {
         payments = db.paymentDao().getAll()
     )
 
+    /** De un respaldo, lo que no está en el teléfono: es lo que agrega [import]. */
+    suspend fun missing(data: BackupData): BackupData {
+        val accounts = data.accounts.missingFrom(db.accountDao().getAll())
+        val accountIds = accounts.mapTo(HashSet()) { it.id }.apply { remove(0L) }
+        val existingSaved = db.savedCredentialDao().getAll().mapTo(HashSet()) { it.email to it.password }
+        return BackupData(
+            accounts = accounts,
+            pausedAccounts = data.pausedAccounts.missingFrom(db.pausedAccountDao().getAll()),
+            savedCredentials = data.savedCredentials.filter { (it.email to it.password) !in existingSaved },
+            payments = data.payments.filter { it.accountId in accountIds }
+        )
+    }
+
     /**
      * Agrega del respaldo lo que falta en el teléfono. Las cuentas que ya están (ver
      * [missingFrom]) se quedan como están, con sus pagos, aunque el respaldo traiga otros datos;
@@ -25,27 +38,15 @@ class BackupRepository(private val db: AppDatabase) {
     suspend fun import(data: BackupData): ImportResult =
         db.withTransaction {
             val existing = db.accountDao().getAll()
-            val missing = data.accounts.missingFrom(existing)
-            val newIdByOldId = HashMap<Long, Long>()
-            missing.forEach { account ->
-                val newId = db.accountDao().insert(account.joining(existing).copy(id = 0L))
-                if (account.id != 0L) newIdByOldId[account.id] = newId
+            val missing = missing(data)
+            val newIdByOldId = missing.accounts.associate { account ->
+                account.id to db.accountDao().insert(account.joining(existing).copy(id = 0L))
             }
-
-            data.pausedAccounts
-                .missingFrom(db.pausedAccountDao().getAll())
-                .forEach { db.pausedAccountDao().insert(it.copy(id = 0L)) }
-
-            val existingSaved = db.savedCredentialDao().getAll().mapTo(HashSet()) { it.email to it.password }
-            data.savedCredentials
-                .filter { (it.email to it.password) !in existingSaved }
-                .forEach { db.savedCredentialDao().insert(it.copy(id = 0L)) }
-
-            data.payments.forEach { payment ->
-                val accountId = newIdByOldId[payment.accountId] ?: return@forEach
-                db.paymentDao().insert(payment.copy(id = 0L, accountId = accountId))
+            missing.pausedAccounts.forEach { db.pausedAccountDao().insert(it.copy(id = 0L)) }
+            missing.savedCredentials.forEach { db.savedCredentialDao().insert(it.copy(id = 0L)) }
+            missing.payments.forEach { payment ->
+                db.paymentDao().insert(payment.copy(id = 0L, accountId = newIdByOldId.getValue(payment.accountId)))
             }
-
-            ImportResult(added = missing.size, alreadyThere = data.accounts.size - missing.size)
+            ImportResult(added = missing.accounts.size, alreadyThere = data.accounts.size - missing.accounts.size)
         }
 }

@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.dloren.mispantallas.data.AppDatabase
 import com.dloren.mispantallas.data.AppSettingsPreferences
+import com.dloren.mispantallas.data.AutoBackupRepository
 import com.dloren.mispantallas.data.LicensePreferences
 import com.dloren.mispantallas.data.LicenseRepository
 import com.dloren.mispantallas.data.licenseEndingAt
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Revisa una vez al día las pantallas alquiladas y las renovaciones con el proveedor, y avisa
  * si alguna vence pronto o ya venció. Al revendedor también le avisa si le vence la licencia.
+ * De paso revisa la copia automática, y avisa si lleva un tiempo sin poder guardarse.
  */
 class RenewalReminderWorker(
     appContext: Context,
@@ -35,6 +37,9 @@ class RenewalReminderWorker(
         NotificationHelper.notifyProviders(applicationContext, providersDue)
         // Al final, porque puede esperar a internet.
         NotificationHelper.notifyLicense(applicationContext, findLicenseEnding())
+        // Aunque no haya cambios: una vez al día se mira que la copia siga en su archivo.
+        val backup = AutoBackupRepository(applicationContext).save()
+        NotificationHelper.notifyBackup(applicationContext, needsAttention = backup.needsAttention())
         return Result.success()
     }
 
